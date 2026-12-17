@@ -1,0 +1,29 @@
+# Scientific ML for tapered beams
+
+**Can a surrogate pick the lightest beam that meets a deflection limit?**
+
+A low average prediction error can still hide a poor choice near a design limit. This study will compare finite elements, direct integration and learned estimates on the same geometries.
+
+## Setup
+
+Use Python 3.12 or later. From the repository root on macOS or Linux, create a virtual environment once and activate it.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+Optional dependencies are listed in [pyproject.toml](pyproject.toml). Install them with `python -m pip install -e ".[solver,learning]"` as needed.
+
+## Project structure
+
+- `beam_design/` contains the Python package.
+- `tests/` is for unit tests.
+- `experiments/` and `notebooks/` are for experiments and exploratory analysis.
+- `docs/` and `figures/` are for methods and results.
+
+The [workflow](.github/workflows/tests.yml) checks Python syntax on pushes and pull requests. Once you add test files, it also runs `python -m unittest discover -s tests -v`.
+
+## License
+
+[MIT](LICENSE)
