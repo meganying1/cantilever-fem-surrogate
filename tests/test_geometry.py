@@ -27,6 +27,7 @@ class GeometryTests(unittest.TestCase):
                 section = Rectangle(width=0.1, height=height)
                 beam = Beam(length=length, cross_section=section)
                 self.assertIs(beam.cross_section, section)
+                self.assertEqual(beam.cross_section.height, height)
 
     def test_rectangle_bends_about_horizontal_axis(self):
         section = Rectangle(width=0.1, height=0.01)
@@ -34,4 +35,5 @@ class GeometryTests(unittest.TestCase):
 
     def test_circle(self):
         section = Circle(diameter=0.02)
+        self.assertEqual(section.height, section.diameter)
         self.assertAlmostEqual(section.inertia, math.pi * 2.5e-9, delta=1e-17)

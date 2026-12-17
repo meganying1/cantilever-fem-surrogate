@@ -28,6 +28,10 @@ class Circle:
         require_positive("diameter", self.diameter)
 
     @property
+    def height(self) -> float:
+        return self.diameter
+
+    @property
     def inertia(self) -> float:
         return pi * self.diameter**4 / 64
 
