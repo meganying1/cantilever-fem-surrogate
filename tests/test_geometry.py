@@ -5,6 +5,22 @@ from beam_design.geometry import Beam, Circle, Rectangle
 
 
 class GeometryTests(unittest.TestCase):
+    def test_invalid_dimensions(self):
+        for value in (0, -1, math.inf, math.nan):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "width"):
+                    Rectangle(width=value, height=0.01)
+                with self.assertRaisesRegex(ValueError, "height"):
+                    Rectangle(width=0.1, height=value)
+                with self.assertRaisesRegex(ValueError, "diameter"):
+                    Circle(diameter=value)
+                with self.assertRaisesRegex(ValueError, "length"):
+                    Beam(length=value, cross_section=Circle(0.02))
+
+    def test_invalid_cross_section(self):
+        with self.assertRaisesRegex(TypeError, "cross_section"):
+            Beam(length=0.30, cross_section=None)
+
     def test_rectangular_beams(self):
         for length, height in [(0.30, 0.010), (0.36, 0.010), (0.36, 0.012)]:
             with self.subTest(length=length, height=height):
