@@ -35,7 +35,14 @@ cantilevers under the same tip load.
 - `experiments/` and `notebooks/` are for experiments and exploratory analysis.
 - `docs/` and `figures/` are for methods and results.
 
-The [workflow](.github/workflows/tests.yml) checks Python syntax on pushes and pull requests. Once you add test files, it also runs `python -m unittest discover -s tests -v`.
+## Tests
+
+The [workflow](.github/workflows/tests.yml) checks Python syntax and runs the test suite on pushes and pull requests. To run the same tests locally, install the solver dependencies in the active environment.
+
+```sh
+python -m pip install -e ".[solver]"
+python -m unittest discover -s tests -v
+```
 
 ## License
 

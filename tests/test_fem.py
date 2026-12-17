@@ -1,0 +1,80 @@
+import math
+import unittest
+
+import numpy as np
+
+from beam_design.fem import make_basis, make_mesh
+from beam_design.geometry import Beam, Rectangle
+
+
+class MeshTests(unittest.TestCase):
+    def test_uniform_span(self):
+        for length, count in [(0.30, 1), (0.36, 4), (1.20, 12)]:
+            with self.subTest(length=length, count=count):
+                mesh = make_mesh(Beam(length, Rectangle(0.1, 0.01)), count)
+                self.assertEqual(mesh.nelements, count)
+                self.assertEqual(mesh.nvertices, count + 1)
+                x = mesh.p[0]
+                self.assertAlmostEqual(x[0], 0.0)
+                self.assertAlmostEqual(x[-1], length)
+                np.testing.assert_allclose(np.diff(x), length / count)
+
+    def test_connectivity(self):
+        mesh = make_mesh(Beam(0.36, Rectangle(0.1, 0.01)), 4)
+        np.testing.assert_array_equal(mesh.t, [[0, 1, 2, 3], [1, 2, 3, 4]])
+
+    def test_numpy_integer_element_count(self):
+        beam = Beam(0.30, Rectangle(0.1, 0.01))
+        for count in (np.int64(4), np.uint64(4), np.int8(127)):
+            with self.subTest(count=count):
+                mesh = make_mesh(beam, count)
+                self.assertEqual(mesh.nvertices, int(count) + 1)
+
+    def test_nonpositive_element_count(self):
+        beam = Beam(0.30, Rectangle(0.1, 0.01))
+        for count in (0, -1, np.int64(-1)):
+            with (
+                self.subTest(count=count),
+                self.assertRaisesRegex(ValueError, "n_elements"),
+            ):
+                make_mesh(beam, count)
+
+    def test_noninteger_element_count(self):
+        beam = Beam(0.30, Rectangle(0.1, 0.01))
+        for count in (True, False, np.bool_(True), 2.5, 4.0, math.inf, math.nan, "4"):
+            with (
+                self.subTest(count=count),
+                self.assertRaisesRegex(TypeError, "n_elements"),
+            ):
+                make_mesh(beam, count)
+
+
+class HermiteBasisTests(unittest.TestCase):
+    def setUp(self):
+        self.mesh = make_mesh(Beam(0.36, Rectangle(0.1, 0.01)), 4)
+        self.basis = make_basis(self.mesh)
+
+    def test_two_dofs_per_node(self):
+        self.assertEqual(self.basis.N, 10)
+        self.assertEqual(self.basis.nodal_dofs.shape, (2, 5))
+        self.assertEqual(self.basis.element_dofs.shape, (4, 4))
+
+    def test_adjacent_elements_share_displacement_and_slope(self):
+        for node in range(1, self.mesh.nvertices - 1):
+            with self.subTest(node=node):
+                left = set(self.basis.element_dofs[:, node - 1])
+                right = set(self.basis.element_dofs[:, node])
+                self.assertEqual(left & right, set(self.basis.nodal_dofs[:, node]))
+
+    def test_cubic_interpolation(self):
+        # Prescribe v(x) = x³ and its physical slope at each node.
+        x = self.mesh.p[0]
+        displacement, slope = self.basis.nodal_dofs
+        coefficients = np.zeros(self.basis.N)
+        coefficients[displacement] = x**3
+        coefficients[slope] = 3 * x**2
+
+        # Sample away from nodes to check shape functions and element scaling.
+        points = x[:-1] + 0.25 * np.diff(x)
+        actual = self.basis.probes(points[None, :]) @ coefficients
+        np.testing.assert_allclose(actual, points**3, rtol=1e-10, atol=1e-13)
