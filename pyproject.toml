@@ -11,8 +11,21 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
+dev = ["ruff"]
 solver = ["numpy","scipy","scikit-fem","matplotlib"]
 learning = ["numpy","scikit-learn","torch"]
 
 [tool.setuptools]
 packages = ["beam_design"]
+
+[tool.ruff.lint]
+extend-select = [
+    "I",     # Import sorting
+    "B",     # Common bugs
+    "UP",    # Modern Python syntax
+    "C4",    # Comprehensions
+    "SIM",   # Simplification
+    "RUF",   # Ruff-specific checks
+    "NPY",   # NumPy
+    "PERF",  # Performance
+]
