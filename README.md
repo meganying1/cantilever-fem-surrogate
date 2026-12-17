@@ -15,6 +15,19 @@ source .venv/bin/activate
 
 Optional dependencies are listed in [pyproject.toml](pyproject.toml). Install them with `python -m pip install -e ".[solver,learning]"` as needed.
 
+## Uniform beam experiment
+
+From the project root, install the experiment dependencies and run the comparison.
+
+```sh
+python -m pip install -e ".[experiments]"
+python -m experiments.uniform_beam
+```
+
+The
+[experiment notes](experiments/uniform_beam.md) compare three rectangular
+cantilevers under the same tip load.
+
 ## Project structure
 
 - `beam_design/` contains the Python package.

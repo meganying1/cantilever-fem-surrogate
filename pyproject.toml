@@ -12,6 +12,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["ruff"]
+experiments = ["tabulate>=0.9"]
 solver = ["numpy","scipy","scikit-fem","matplotlib"]
 learning = ["numpy","scikit-learn","torch"]
 
