@@ -19,4 +19,3 @@ class GeometryTests(unittest.TestCase):
     def test_circle(self):
         section = Circle(diameter=0.02)
         self.assertAlmostEqual(section.inertia, math.pi * 2.5e-9, delta=1e-17)
-
