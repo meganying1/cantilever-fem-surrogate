@@ -1,0 +1,22 @@
+import math
+import unittest
+
+from beam_design.geometry import Beam, Circle, Rectangle
+
+
+class GeometryTests(unittest.TestCase):
+    def test_rectangular_beams(self):
+        for length, height in [(0.30, 0.010), (0.36, 0.010), (0.36, 0.012)]:
+            with self.subTest(length=length, height=height):
+                section = Rectangle(width=0.1, height=height)
+                beam = Beam(length=length, cross_section=section)
+                self.assertIs(beam.cross_section, section)
+
+    def test_rectangle_bends_about_horizontal_axis(self):
+        section = Rectangle(width=0.1, height=0.01)
+        self.assertAlmostEqual(section.inertia, 8.333333333e-9, delta=1e-17)
+
+    def test_circle(self):
+        section = Circle(diameter=0.02)
+        self.assertAlmostEqual(section.inertia, math.pi * 2.5e-9, delta=1e-17)
+
