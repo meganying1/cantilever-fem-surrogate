@@ -36,7 +36,27 @@ class Circle:
         return pi * self.diameter**4 / 64
 
 
-CrossSection = Rectangle | Circle
+@dataclass(frozen=True)
+class HollowCircle:
+    outer_diameter: float
+    inner_diameter: float
+
+    def __post_init__(self) -> None:
+        require_positive("outer_diameter", self.outer_diameter)
+        require_positive("inner_diameter", self.inner_diameter)
+        if self.inner_diameter >= self.outer_diameter:
+            raise ValueError("inner_diameter must be smaller than outer_diameter")
+
+    @property
+    def height(self) -> float:
+        return self.outer_diameter
+
+    @property
+    def inertia(self) -> float:
+        return pi * (self.outer_diameter**4 - self.inner_diameter**4) / 64
+
+
+CrossSection = Rectangle | Circle | HollowCircle
 
 
 @dataclass(frozen=True)
@@ -47,4 +67,4 @@ class Beam:
     def __post_init__(self) -> None:
         require_positive("length", self.length)
         if not isinstance(self.cross_section, CrossSection):
-            raise TypeError("cross_section must be a Rectangle or Circle")
+            raise TypeError("cross_section must be a Rectangle, Circle, or HollowCircle")

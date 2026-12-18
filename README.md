@@ -28,6 +28,19 @@ The
 [experiment notes](experiments/uniform_beam.md) compare three rectangular
 cantilevers under the same tip load.
 
+## Matched cross-section experiment
+
+Compare tip deflection for rectangular, solid circular, and hollow circular
+cantilevers with the same second moment of area, span, material, and tip force.
+
+```sh
+python -m pip install -e ".[experiments,solver]"
+python -m experiments.matched_inertia
+```
+
+See the [experiment notes](experiments/matched_inertia.md) for the prediction,
+results, and proposed surrogate comparison.
+
 ## Project structure
 
 - `beam_design/` contains the Python package.

@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from beam_design.geometry import Beam, Circle, Rectangle
+from beam_design.geometry import Beam, Circle, HollowCircle, Rectangle
 
 
 class GeometryTests(unittest.TestCase):
@@ -37,3 +37,17 @@ class GeometryTests(unittest.TestCase):
         section = Circle(diameter=0.02)
         self.assertEqual(section.height, section.diameter)
         self.assertAlmostEqual(section.inertia, math.pi * 2.5e-9, delta=1e-17)
+
+    def test_hollow_circle(self):
+        outer = Circle(diameter=0.02)
+        inner = Circle(diameter=0.01)
+        section = HollowCircle(outer.diameter, inner.diameter)
+        self.assertEqual(section.height, outer.diameter)
+        self.assertAlmostEqual(section.inertia, outer.inertia - inner.inertia, delta=1e-17)
+        self.assertIs(Beam(0.30, section).cross_section, section)
+
+    def test_invalid_hollow_circle_diameters(self):
+        for outer, inner in [(0, 0.01), (0.02, 0), (0.02, 0.02), (0.02, 0.03)]:
+            with self.subTest(outer=outer, inner=inner):
+                with self.assertRaisesRegex(ValueError, "diameter"):
+                    HollowCircle(outer, inner)
