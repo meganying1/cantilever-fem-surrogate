@@ -3,8 +3,10 @@ import unittest
 
 import numpy as np
 
-from beam_design.fem import make_basis, make_mesh
+from beam_design.analytical import tip_deflection
+from beam_design.fem import make_basis, make_mesh, solve_cantilever
 from beam_design.geometry import Beam, Rectangle
+from beam_design.material import Material
 
 
 class MeshTests(unittest.TestCase):
@@ -78,3 +80,22 @@ class HermiteBasisTests(unittest.TestCase):
         points = x[:-1] + 0.25 * np.diff(x)
         actual = self.basis.probes(points[None, :]) @ coefficients
         np.testing.assert_allclose(actual, points**3, rtol=1e-10, atol=1e-13)
+
+
+class CantileverTests(unittest.TestCase):
+    def test_clamp_and_tip_deflection(self):
+        beam = Beam(0.30, Rectangle(0.10, 0.010))
+        material = Material(70e9)
+        force_n = 10.0
+        expected_tip = tip_deflection(beam, material, force_n)
+
+        for n_elements in (1, 4):
+            with self.subTest(n_elements=n_elements):
+                basis = make_basis(make_mesh(beam, n_elements))
+                solution = solve_cantilever(beam, material, force_n, n_elements)
+
+                self.assertEqual(solution.shape, (basis.N,))
+                np.testing.assert_array_equal(solution[basis.nodal_dofs[:, 0]], 0.0)
+                np.testing.assert_allclose(
+                    solution[basis.nodal_dofs[0, -1]], expected_tip, rtol=1e-10, atol=0
+                )
