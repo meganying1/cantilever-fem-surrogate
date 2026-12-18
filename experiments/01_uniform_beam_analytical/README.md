@@ -5,7 +5,7 @@ under the same load? Compare tip deflection, root stress and material volume.
 
 ## Method
 
-Follow the [setup and run instructions](../README.md#uniform-beam-experiment).
+Follow the [setup and run instructions](../../README.md#uniform-beam-experiment).
 Each beam has a uniform rectangular section, a fixed support at one end,
 and a downward 10 N point load at the free end. Hold width at 100 mm and
 Young's modulus at 70 GPa. Use linear Euler–Bernoulli bending and neglect

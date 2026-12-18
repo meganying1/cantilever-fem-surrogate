@@ -21,11 +21,11 @@ From the project root, install the experiment dependencies and run the compariso
 
 ```sh
 python -m pip install -e ".[experiments]"
-python -m experiments.uniform_beam
+python -m experiments.01_uniform_beam_analytical.experiment
 ```
 
 The
-[experiment notes](experiments/uniform_beam.md) compare three rectangular
+[experiment notes](experiments/01_uniform_beam_analytical/README.md) compare three rectangular
 cantilevers under the same tip load.
 
 ## Matched cross-section experiment
@@ -35,10 +35,10 @@ cantilevers with the same second moment of area, span, material, and tip force.
 
 ```sh
 python -m pip install -e ".[experiments,solver]"
-python -m experiments.matched_inertia
+python -m experiments.02_matched_inertia_fem.experiment
 ```
 
-See the [experiment notes](experiments/matched_inertia.md) for the prediction,
+See the [experiment notes](experiments/02_matched_inertia_fem/README.md) for the prediction,
 results, and proposed surrogate comparison.
 
 ## Project structure
