@@ -9,6 +9,8 @@ from skfem import (
     MeshLine,
     MeshLine1,
     asm,
+    condense,
+    solve,
 )
 from skfem.helpers import dd, ddot
 
@@ -60,3 +62,26 @@ def make_assembly(
     tip_displacement_dof = basis.nodal_dofs[0, tip_node]
     f[tip_displacement_dof] = force_n
     return K, f
+
+
+def solve_cantilever(
+    beam: Beam, material: Material, force_n: float, n_elements: int
+) -> np.ndarray:
+    """Return the full Hermite vector of displacements (m) and slopes (rad).
+
+    The tip force is in newtons, positive downward.
+    """
+    mesh = make_mesh(beam, n_elements)
+    basis = make_basis(mesh)
+    K, f = make_assembly(mesh, beam, material, force_n)
+
+    wall_node = np.argmin(mesh.p[0])
+    # The wall node's column holds two indices: displacement in row 0 and slope
+    # in row 1. A clamp fixes both corresponding solution values at zero.
+    clamp_dofs = basis.nodal_dofs[:, wall_node]
+    # condense fixes the wall values at zero and keeps the equations for the
+    # free degrees of freedom, including tip displacement and slope.
+    condensed = condense(K, f, D=clamp_dofs)
+    # solve computes the free values, then uses the indices and wall zeros
+    # returned by condense to reconstruct the full nodal solution.
+    return solve(*condensed)
