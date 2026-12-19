@@ -35,6 +35,7 @@ python -m experiments.<folder>.experiment
 | [`06_tapered_beam`](experiments/06_tapered_beam/README.md) | How does tapering change deflection and where stress peaks? |
 | [`07_near_uniform_taper`](experiments/07_near_uniform_taper/README.md) | Do tapered-beam results approach uniform-beam ones as the taper vanishes? |
 | [`08_single_direction_taper`](experiments/08_single_direction_taper/README.md) | Does peak stress stay at the root when only width or only height tapers? |
+| [`09_taper_peak_threshold`](experiments/09_taper_peak_threshold/README.md) | At what taper ratios does peak stress leave the root? |
 
 Each folder's README covers the method, prediction and results.
 
