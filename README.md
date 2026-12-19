@@ -36,6 +36,7 @@ python -m experiments.<folder>.experiment
 | [`07_near_uniform_taper`](experiments/07_near_uniform_taper/README.md) | Do tapered-beam results approach uniform-beam ones as the taper vanishes? |
 | [`08_single_direction_taper`](experiments/08_single_direction_taper/README.md) | Does peak stress stay at the root when only width or only height tapers? |
 | [`09_taper_peak_threshold`](experiments/09_taper_peak_threshold/README.md) | At what taper ratios does peak stress leave the root? |
+| [`10_distributed_load`](experiments/10_distributed_load/README.md) | How do moment, stress and deflection change under a distributed load? |
 
 Each folder's README covers the method, prediction and results.
 
