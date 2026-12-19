@@ -48,10 +48,12 @@ Each folder's README covers the method, prediction and results.
 
 ## Tests
 
-The [workflow](.github/workflows/tests.yml) checks Python syntax and runs the test suite on pushes and pull requests. To run the same tests locally, install the solver dependencies in the active environment.
+The [workflow](.github/workflows/tests.yml) checks Python syntax, runs Ruff lint and format checks, and runs the test suite on pushes and pull requests. To run the same checks locally, install the solver and dev dependencies in the active environment.
 
 ```sh
-python -m pip install -e ".[solver]"
+python -m pip install -e ".[solver,dev]"
+ruff check .
+ruff format --check .
 python -m unittest discover -s tests -v
 ```
 
