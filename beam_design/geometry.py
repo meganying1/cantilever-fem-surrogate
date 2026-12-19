@@ -1,7 +1,7 @@
 """Beam dimensions in meters and second moments of area in m⁴."""
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, fields, replace
+from dataclasses import astuple, dataclass
 from math import pi
 
 from ._validation import require_position, require_positive
@@ -288,11 +288,5 @@ class TaperedBeam:
         # Section limits are linear in the dimensions, so every blend of two valid
         # sections is valid too.
         t = x / self.length
-        root, tip = self.root_section, self.tip_section
-        return replace(
-            root,
-            **{
-                f.name: (1 - t) * getattr(root, f.name) + t * getattr(tip, f.name)
-                for f in fields(root)
-            },
-        )
+        pairs = zip(astuple(self.root_section), astuple(self.tip_section), strict=True)
+        return type(self.root_section)(*((1 - t) * a + t * b for a, b in pairs))
