@@ -1,10 +1,10 @@
 """Beam dimensions in meters and second moments of area in m⁴."""
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from math import pi
 
-from ._validation import require_positive
+from ._validation import require_position, require_positive
 
 
 class CrossSection:
@@ -254,3 +254,45 @@ class Beam:
         require_positive("length", self.length)
         if not isinstance(self.cross_section, CrossSection):
             raise TypeError("cross_section must be a valid cross section")
+
+    def section_at(self, x: float) -> CrossSection:
+        """Return the cross section at x meters from the fixed end."""
+        require_position(x, self.length)
+        return self.cross_section
+
+
+@dataclass(frozen=True)
+class TaperedBeam:
+    """Cantilever whose dimensions change linearly from the wall to the tip.
+
+    The root section, at the wall, must have a larger inertia than the tip section.
+    """
+
+    length: float
+    root_section: CrossSection
+    tip_section: CrossSection
+
+    def __post_init__(self) -> None:
+        require_positive("length", self.length)
+        for name in ("root_section", "tip_section"):
+            if not isinstance(getattr(self, name), CrossSection):
+                raise TypeError(f"{name} must be a valid cross section")
+        if type(self.root_section) is not type(self.tip_section):
+            raise TypeError("root_section and tip_section must be the same type")
+        if self.root_section.inertia <= self.tip_section.inertia:
+            raise ValueError("root_section must have a larger inertia than tip_section")
+
+    def section_at(self, x: float) -> CrossSection:
+        """Return the cross section at x meters from the fixed end."""
+        require_position(x, self.length)
+        # Section limits are linear in the dimensions, so every blend of two valid
+        # sections is valid too.
+        t = x / self.length
+        root, tip = self.root_section, self.tip_section
+        return replace(
+            root,
+            **{
+                f.name: (1 - t) * getattr(root, f.name) + t * getattr(tip, f.name)
+                for f in fields(root)
+            },
+        )

@@ -10,6 +10,7 @@ from beam_design.geometry import (
     IBeam,
     LSection,
     Rectangle,
+    TaperedBeam,
     TSection,
     UChannel,
 )
@@ -240,3 +241,64 @@ class GeometryTests(unittest.TestCase):
                 self.assertRaises(ValueError),
             ):
                 UChannel(width, height, thickness)
+
+
+class TaperedBeamTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Rectangle(width=0.020, height=0.040)
+        self.tip = Rectangle(width=0.010, height=0.020)
+        self.beam = TaperedBeam(0.30, self.root, self.tip)
+
+    def test_ends_match_given_sections(self):
+        self.assertEqual(self.beam.section_at(0), self.root)
+        self.assertEqual(self.beam.section_at(0.30), self.tip)
+
+    def test_dimensions_change_linearly(self):
+        middle = self.beam.section_at(0.15)
+        self.assertAlmostEqual(middle.width, 0.015)
+        self.assertAlmostEqual(middle.height, 0.030)
+        quarter = self.beam.section_at(0.075)
+        self.assertAlmostEqual(quarter.height, 0.035)
+
+    def test_inertia_is_not_linear(self):
+        middle = self.beam.section_at(0.15).inertia
+        average = (self.root.inertia + self.tip.inertia) / 2
+        self.assertLess(middle, average)
+
+    def test_composite_section(self):
+        beam = TaperedBeam(
+            0.30,
+            TSection(0.10, 0.040, 0.004, 0.006),
+            TSection(0.06, 0.020, 0.002, 0.004),
+        )
+        middle = beam.section_at(0.15)
+        self.assertIsInstance(middle, TSection)
+        self.assertEqual(middle, TSection(0.08, 0.030, 0.003, 0.005))
+        self.assertLess(beam.section_at(0.30).inertia, middle.inertia)
+
+    def test_root_must_be_larger(self):
+        for root, tip in [(self.root, self.root), (self.tip, self.root)]:
+            with (
+                self.subTest(root=root, tip=tip),
+                self.assertRaisesRegex(ValueError, "larger inertia"),
+            ):
+                TaperedBeam(0.30, root, tip)
+
+    def test_sections_must_match_type(self):
+        with self.assertRaisesRegex(TypeError, "same type"):
+            TaperedBeam(0.30, self.root, Circle(0.01))
+
+    def test_invalid_arguments(self):
+        with self.assertRaisesRegex(TypeError, "tip_section"):
+            TaperedBeam(0.30, self.root, None)
+        with self.assertRaisesRegex(ValueError, "length"):
+            TaperedBeam(0, self.root, self.tip)
+
+    def test_position_outside_span(self):
+        for x in (-0.01, 0.31):
+            with self.subTest(x=x), self.assertRaisesRegex(ValueError, "x must be"):
+                self.beam.section_at(x)
+
+    def test_uniform_beam_section_at(self):
+        beam = Beam(0.30, self.root)
+        self.assertIs(beam.section_at(0.15), self.root)
