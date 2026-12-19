@@ -5,9 +5,10 @@ from beam_design.analytical import (
     bending_moment,
     bending_stress,
     deflection,
+    peak_bending_stress,
     tip_deflection,
 )
-from beam_design.geometry import Beam, Circle, Rectangle
+from beam_design.geometry import Beam, Circle, Rectangle, TaperedBeam, TSection
 from beam_design.material import Material
 
 
@@ -104,3 +105,73 @@ class AnalyticalTests(unittest.TestCase):
                     self.assertRaises(ValueError),
                 ):
                     calculate(self.beam, force_n=10, x=x)
+
+
+class TaperedAnalyticalTests(unittest.TestCase):
+    def setUp(self):
+        self.material = Material(youngs_modulus=70e9)
+        self.root = Rectangle(width=0.020, height=0.040)
+        self.tip = Rectangle(width=0.020, height=0.010)
+        self.beam = TaperedBeam(0.30, self.root, self.tip)
+
+    def test_width_taper_matches_closed_form(self):
+        # With constant height, I falls linearly: I(s) = I0 (1 - beta s / L).
+        # Substituting w = 1 - beta s / L into the deflection integral gives
+        # F L^3 / (E I0 beta^3) [w^2 / 2 + 2 k w + k^2 ln w], k = beta - 1,
+        # evaluated from w = 1 - beta to 1.
+        root, tip = Rectangle(0.030, 0.020), Rectangle(0.010, 0.020)
+        beam = TaperedBeam(0.30, root, tip)
+        beta = 1 - tip.width / root.width
+        k = beta - 1
+
+        def antiderivative(w):
+            return w**2 / 2 + 2 * k * w + k**2 * math.log(w)
+
+        scale = 10 * beam.length**3 / (self.material.youngs_modulus * root.inertia)
+        expected = scale * (antiderivative(1) - antiderivative(1 - beta)) / beta**3
+        actual = tip_deflection(beam, self.material, force_n=10)
+        self.assertAlmostEqual(actual / expected, 1, delta=1e-10)
+
+    def test_between_uniform_root_and_tip(self):
+        tapered = tip_deflection(self.beam, self.material, force_n=10)
+        stiffest = tip_deflection(Beam(0.30, self.root), self.material, force_n=10)
+        softest = tip_deflection(Beam(0.30, self.tip), self.material, force_n=10)
+        self.assertLess(stiffest, tapered)
+        self.assertLess(tapered, softest)
+
+    def test_fixed_end(self):
+        self.assertEqual(deflection(self.beam, self.material, 10, 0), 0)
+
+    def test_stress_uses_local_section(self):
+        beam = TaperedBeam(
+            0.30,
+            TSection(0.10, 0.040, 0.004, 0.006),
+            TSection(0.06, 0.020, 0.002, 0.004),
+        )
+        for x in (0, 0.1, 0.25):
+            with self.subTest(x=x):
+                section = beam.section_at(x)
+                expected = (
+                    bending_moment(beam, 10, x)
+                    * section.extreme_fiber_offset
+                    / section.inertia
+                )
+                self.assertAlmostEqual(bending_stress(beam, 10, x), expected)
+
+    def test_peak_stress_moves_along_span(self):
+        # sigma is proportional to (1 - t) / (1 - 0.75 t)^2, which peaks at t = 2/3,
+        # where h = 20 mm and M = 1 N·m.
+        x, stress = peak_bending_stress(self.beam, force_n=10)
+        self.assertAlmostEqual(x, 0.20, delta=1e-6)
+        self.assertAlmostEqual(stress / (6 * 1.0 / (0.020 * 0.020**2)), 1, delta=1e-9)
+
+    def test_uniform_peak_at_wall(self):
+        beam = Beam(0.30, self.root)
+        x, stress = peak_bending_stress(beam, force_n=-10)
+        self.assertEqual(x, 0)
+        self.assertEqual(stress, bending_stress(beam, -10, 0))
+
+    def test_deflection_outside_beam(self):
+        for x in (-0.001, 0.301):
+            with self.subTest(x=x), self.assertRaises(ValueError):
+                deflection(self.beam, self.material, force_n=10, x=x)
