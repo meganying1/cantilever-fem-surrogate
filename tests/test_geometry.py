@@ -3,12 +3,15 @@ import unittest
 
 from beam_design.geometry import (
     Beam,
+    CChannel,
     Circle,
     HollowCircle,
     HollowRectangle,
     IBeam,
+    LSection,
     Rectangle,
     TSection,
+    UChannel,
 )
 
 
@@ -87,18 +90,24 @@ class GeometryTests(unittest.TestCase):
             ):
                 HollowRectangle(width, height, wall)
 
-    def test_i_beam(self):
-        section = IBeam(
-            flange_width=0.1, height=0.02, flange_thickness=0.002, web_thickness=0.004
-        )
+    def test_flanged_sections(self):
+        # Both sections remove the same area beside the web, so I matches.
         outer = Rectangle(width=0.1, height=0.02)
         gaps = Rectangle(width=0.096, height=0.016)
-        self.assertAlmostEqual(
-            section.inertia, outer.inertia - gaps.inertia, delta=1e-17
-        )
-        self.assertIs(Beam(0.30, section).cross_section, section)
+        for section_type in (IBeam, CChannel):
+            with self.subTest(section_type=section_type):
+                section = section_type(
+                    flange_width=0.1,
+                    height=0.02,
+                    flange_thickness=0.002,
+                    web_thickness=0.004,
+                )
+                self.assertAlmostEqual(
+                    section.inertia, outer.inertia - gaps.inertia, delta=1e-17
+                )
+                self.assertIs(Beam(0.30, section).cross_section, section)
 
-    def test_invalid_i_beam_dimensions(self):
+    def test_invalid_flanged_dimensions(self):
         cases = [
             ({"flange_width": 0}, "flange_width"),
             ({"height": -1}, "height"),
@@ -113,9 +122,13 @@ class GeometryTests(unittest.TestCase):
             "flange_thickness": 0.002,
             "web_thickness": 0.004,
         }
-        for change, name in cases:
-            with self.subTest(change=change), self.assertRaisesRegex(ValueError, name):
-                IBeam(**(dimensions | change))
+        for section_type in (IBeam, CChannel):
+            for change, name in cases:
+                with (
+                    self.subTest(section_type=section_type, change=change),
+                    self.assertRaisesRegex(ValueError, name),
+                ):
+                    section_type(**(dimensions | change))
 
     def test_symmetric_sections_neutral_axis_at_mid_height(self):
         for section in (
@@ -124,6 +137,7 @@ class GeometryTests(unittest.TestCase):
             HollowCircle(0.02, 0.01),
             HollowRectangle(0.1, 0.02, 0.002),
             IBeam(0.1, 0.02, 0.002, 0.004),
+            CChannel(0.1, 0.02, 0.002, 0.004),
         ):
             with self.subTest(section=section):
                 self.assertEqual(section.top_fiber_distance, section.height / 2)
@@ -162,3 +176,60 @@ class GeometryTests(unittest.TestCase):
         for change, name in cases:
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, name):
                 TSection(**(dimensions | change))
+
+    def test_l_section(self):
+        b, h, t = 0.05, 0.08, 0.005
+        section = LSection(width=b, height=h, thickness=t)
+        # Moments of area about the top edge, then shift to the neutral axis.
+        area = t * h + (b - t) * t
+        neutral_axis = (t * h**2 / 2 + (b - t) * t * (h - t / 2)) / area
+        inertia_about_top = (t * h**3 + (b - t) * (h**3 - (h - t) ** 3)) / 3
+        self.assertAlmostEqual(section.top_fiber_distance, neutral_axis, delta=1e-15)
+        self.assertGreater(section.top_fiber_distance, h / 2)
+        self.assertAlmostEqual(
+            section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
+        )
+        self.assertIs(Beam(0.30, section).cross_section, section)
+
+    def test_invalid_l_section_dimensions(self):
+        for width, height, thickness in [
+            (0, 0.08, 0.005),
+            (0.05, math.nan, 0.005),
+            (0.05, 0.08, -0.005),
+            (0.05, 0.08, 0.05),
+            (0.05, 0.004, 0.005),
+        ]:
+            with (
+                self.subTest(width=width, height=height, thickness=thickness),
+                self.assertRaises(ValueError),
+            ):
+                LSection(width, height, thickness)
+
+    def test_u_channel(self):
+        b, h, t = 0.06, 0.04, 0.004
+        section = UChannel(width=b, height=h, thickness=t)
+        # Moments of area about the top edge, then shift to the neutral axis.
+        wall_height = h - t
+        area = b * t + 2 * t * wall_height
+        neutral_axis = (b * t * (h - t / 2) + t * wall_height**2) / area
+        inertia_about_top = (b * (h**3 - wall_height**3) + 2 * t * wall_height**3) / 3
+        self.assertAlmostEqual(section.top_fiber_distance, neutral_axis, delta=1e-15)
+        self.assertGreater(section.top_fiber_distance, h / 2)
+        self.assertAlmostEqual(
+            section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
+        )
+        self.assertIs(Beam(0.30, section).cross_section, section)
+
+    def test_invalid_u_channel_dimensions(self):
+        for width, height, thickness in [
+            (0, 0.04, 0.004),
+            (0.06, math.inf, 0.004),
+            (0.06, 0.04, math.nan),
+            (0.008, 0.04, 0.004),
+            (0.06, 0.004, 0.004),
+        ]:
+            with (
+                self.subTest(width=width, height=height, thickness=thickness),
+                self.assertRaises(ValueError),
+            ):
+                UChannel(width, height, thickness)

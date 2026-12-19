@@ -89,8 +89,8 @@ class HollowRectangle(_SymmetricSection):
 
 
 @dataclass(frozen=True)
-class IBeam(_SymmetricSection):
-    """Symmetric I-section bending about the axis parallel to the flanges."""
+class _FlangedSection(_SymmetricSection):
+    """Two equal flanges joined by a web, bending about the axis parallel to them."""
 
     flange_width: float
     height: float
@@ -112,6 +112,19 @@ class IBeam(_SymmetricSection):
         web_height = self.height - 2 * self.flange_thickness
         gap_width = self.flange_width - self.web_thickness
         return (self.flange_width * self.height**3 - gap_width * web_height**3) / 12
+
+
+@dataclass(frozen=True)
+class IBeam(_FlangedSection):
+    """I-section with the web centered on the flanges."""
+
+
+@dataclass(frozen=True)
+class CChannel(_FlangedSection):
+    """C-section with the web along one edge of the flanges.
+
+    Assumes the load passes through the shear center, so the section doesn't twist.
+    """
 
 
 @dataclass(frozen=True)
@@ -173,7 +186,125 @@ class TSection:
         return flange + web
 
 
-CrossSection = Rectangle | Circle | HollowCircle | HollowRectangle | IBeam | TSection
+@dataclass(frozen=True)
+class LSection:
+    """L-section with a vertical leg and a horizontal leg along the bottom.
+
+    I is about the horizontal centroidal axis, which assumes the beam is braced
+    against sideways deflection and twist.
+    """
+
+    width: float
+    height: float
+    thickness: float
+
+    def __post_init__(self) -> None:
+        require_positive("width", self.width)
+        require_positive("height", self.height)
+        require_positive("thickness", self.thickness)
+        if self.thickness >= min(self.width, self.height):
+            raise ValueError("thickness must be smaller than the width and height")
+
+    @property
+    def _vertical_area(self) -> float:
+        return self.thickness * self.height
+
+    @property
+    def _horizontal_area(self) -> float:
+        # Excludes the corner, which the vertical leg already covers.
+        return (self.width - self.thickness) * self.thickness
+
+    @property
+    def top_fiber_distance(self) -> float:
+        """Distance from the top of the vertical leg down to the neutral axis."""
+        vertical_first_moment = self._vertical_area * self.height / 2
+        horizontal_first_moment = self._horizontal_area * (
+            self.height - self.thickness / 2
+        )
+        return (vertical_first_moment + horizontal_first_moment) / (
+            self._vertical_area + self._horizontal_area
+        )
+
+    @property
+    def inertia(self) -> float:
+        # Parallel axis theorem: each part's own I plus area × offset².
+        neutral_axis = self.top_fiber_distance
+        vertical_offset = self.height / 2 - neutral_axis
+        horizontal_offset = self.height - self.thickness / 2 - neutral_axis
+        vertical = (
+            self.thickness * self.height**3 / 12
+            + self._vertical_area * vertical_offset**2
+        )
+        horizontal = (
+            self.width - self.thickness
+        ) * self.thickness**3 / 12 + self._horizontal_area * horizontal_offset**2
+        return vertical + horizontal
+
+
+@dataclass(frozen=True)
+class UChannel:
+    """U-section with a base along the bottom and two walls, open at the top."""
+
+    width: float
+    height: float
+    thickness: float
+
+    def __post_init__(self) -> None:
+        require_positive("width", self.width)
+        require_positive("height", self.height)
+        require_positive("thickness", self.thickness)
+        if 2 * self.thickness >= self.width:
+            raise ValueError("thickness must be less than half the width")
+        if self.thickness >= self.height:
+            raise ValueError("thickness must be smaller than the height")
+
+    @property
+    def _wall_height(self) -> float:
+        # Walls stop at the base, which spans the full width.
+        return self.height - self.thickness
+
+    @property
+    def _base_area(self) -> float:
+        return self.width * self.thickness
+
+    @property
+    def _walls_area(self) -> float:
+        return 2 * self.thickness * self._wall_height
+
+    @property
+    def top_fiber_distance(self) -> float:
+        """Distance from the top of the walls down to the neutral axis."""
+        base_first_moment = self._base_area * (self.height - self.thickness / 2)
+        walls_first_moment = self._walls_area * self._wall_height / 2
+        return (base_first_moment + walls_first_moment) / (
+            self._base_area + self._walls_area
+        )
+
+    @property
+    def inertia(self) -> float:
+        # Parallel axis theorem: each part's own I plus area × offset².
+        neutral_axis = self.top_fiber_distance
+        base_offset = self.height - self.thickness / 2 - neutral_axis
+        walls_offset = neutral_axis - self._wall_height / 2
+        base = self.width * self.thickness**3 / 12 + self._base_area * base_offset**2
+        walls = (
+            2 * self.thickness * self._wall_height**3 / 12
+            + self._walls_area * walls_offset**2
+        )
+        return base + walls
+
+
+CrossSection = (
+    Rectangle
+    | Circle
+    | HollowCircle
+    | HollowRectangle
+    | IBeam
+    | CChannel
+    | TSection
+    | LSection
+    | UChannel
+)
 
 
 @dataclass(frozen=True)
@@ -184,7 +315,4 @@ class Beam:
     def __post_init__(self) -> None:
         require_positive("length", self.length)
         if not isinstance(self.cross_section, CrossSection):
-            raise TypeError(
-                "cross_section must be a Rectangle, Circle, HollowCircle, "
-                "HollowRectangle, IBeam, or TSection"
-            )
+            raise TypeError("cross_section must be a valid cross section")
