@@ -112,4 +112,6 @@ def bending_stress(
             solution[basis.element_dofs[i, element[0]]] * shape.hess[0, 0, 0, 0]
         )
     # With displacement positive downward, positive u″ stretches the top fiber.
-    return float(material.youngs_modulus * curvature * beam.cross_section.height / 2)
+    return float(
+        material.youngs_modulus * curvature * beam.cross_section.top_fiber_distance
+    )

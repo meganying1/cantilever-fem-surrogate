@@ -8,6 +8,7 @@ from beam_design.geometry import (
     HollowRectangle,
     IBeam,
     Rectangle,
+    TSection,
 )
 
 
@@ -115,3 +116,49 @@ class GeometryTests(unittest.TestCase):
         for change, name in cases:
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, name):
                 IBeam(**(dimensions | change))
+
+    def test_symmetric_sections_neutral_axis_at_mid_height(self):
+        for section in (
+            Rectangle(0.1, 0.01),
+            Circle(0.02),
+            HollowCircle(0.02, 0.01),
+            HollowRectangle(0.1, 0.02, 0.002),
+            IBeam(0.1, 0.02, 0.002, 0.004),
+        ):
+            with self.subTest(section=section):
+                self.assertEqual(section.top_fiber_distance, section.height / 2)
+
+    def test_t_section(self):
+        b, h, tf, tw = 0.1, 0.02, 0.002, 0.004
+        section = TSection(
+            flange_width=b, height=h, flange_thickness=tf, web_thickness=tw
+        )
+        # Moments of area about the top edge, then shift to the neutral axis.
+        area = b * tf + tw * (h - tf)
+        neutral_axis = (b * tf**2 + tw * (h**2 - tf**2)) / (2 * area)
+        inertia_about_top = (b * tf**3 + tw * (h**3 - tf**3)) / 3
+        self.assertAlmostEqual(section.top_fiber_distance, neutral_axis, delta=1e-15)
+        self.assertLess(section.top_fiber_distance, h / 2)
+        self.assertAlmostEqual(
+            section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
+        )
+        self.assertIs(Beam(0.30, section).cross_section, section)
+
+    def test_invalid_t_section_dimensions(self):
+        cases = [
+            ({"flange_width": 0}, "flange_width"),
+            ({"height": math.nan}, "height"),
+            ({"flange_thickness": -1}, "flange_thickness"),
+            ({"web_thickness": math.inf}, "web_thickness"),
+            ({"flange_thickness": 0.02}, "flange_thickness"),
+            ({"web_thickness": 0.1}, "web_thickness"),
+        ]
+        dimensions = {
+            "flange_width": 0.1,
+            "height": 0.02,
+            "flange_thickness": 0.002,
+            "web_thickness": 0.004,
+        }
+        for change, name in cases:
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, name):
+                TSection(**(dimensions | change))

@@ -6,7 +6,7 @@ import numpy as np
 from beam_design import analytical
 from beam_design.analytical import tip_deflection
 from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
-from beam_design.geometry import Beam, Rectangle
+from beam_design.geometry import Beam, Rectangle, TSection
 from beam_design.material import Material
 
 
@@ -122,6 +122,18 @@ class BendingStressTests(unittest.TestCase):
                         self.beam, self.material, solution, n_elements, x
                     )
                     np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-6)
+
+    def test_t_section_uses_offset_neutral_axis(self):
+        beam = Beam(0.30, TSection(0.10, 0.020, 0.002, 0.004))
+        section = beam.cross_section
+        solution = solve_cantilever(beam, self.material, self.force_n, 1)
+        actual = bending_stress(beam, self.material, solution, 1, 0)
+        moment = self.force_n * beam.length
+        expected = moment * section.top_fiber_distance / section.inertia
+        np.testing.assert_allclose(actual, expected, rtol=1e-10)
+        np.testing.assert_allclose(
+            actual, analytical.bending_stress(beam, self.force_n, 0), rtol=1e-10
+        )
 
     def test_position_outside_span(self):
         solution = solve_cantilever(self.beam, self.material, self.force_n, 1)
