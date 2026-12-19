@@ -4,10 +4,12 @@ from tabulate import tabulate
 
 from beam_design.analytical import bending_stress, tip_deflection
 from beam_design.geometry import Beam, Rectangle
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10
+LOAD = TipLoad(FORCE_N)
 WIDTH_M = 0.100
 
 ORIGINAL = Beam(0.300, Rectangle(WIDTH_M, 0.010))
@@ -22,8 +24,8 @@ def main() -> None:
     rows = []
     for name, beam in DESIGNS.items():
         section = beam.cross_section
-        tip = tip_deflection(beam, MATERIAL, FORCE_N)
-        stress = bending_stress(beam, FORCE_N, x=0)
+        tip = tip_deflection(beam, MATERIAL, LOAD)
+        stress = bending_stress(beam, LOAD, x=0)
         volume = beam.length * WIDTH_M * section.height
         rows.append(
             {

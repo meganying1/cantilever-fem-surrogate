@@ -15,7 +15,7 @@ python -m experiments.05_equal_area_sections.experiment
 Each cantilever is 300 mm long with a 10 N tip load and E = 70 GPa. Every
 section has a 480 mm² area, a 40 mm height and 4 mm walls, and its width is
 solved from the area. A solid circle can't match both area and height, so it
-uses a 24.7 mm diameter. Results use the closed-form solver, which
+uses a 24.7 mm diameter. Results use the analytical solver, which
 [experiment 04](../04_cross_section_fem_check/README.md) checks against FEM.
 
 ## Prediction

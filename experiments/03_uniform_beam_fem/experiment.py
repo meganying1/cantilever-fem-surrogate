@@ -5,10 +5,12 @@ from tabulate import tabulate
 from beam_design import analytical
 from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
 from beam_design.geometry import Beam, Rectangle
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10.0
+LOAD = TipLoad(FORCE_N)
 WIDTH_M = 0.100
 N_ELEMENTS = 1
 
@@ -37,8 +39,8 @@ def main() -> None:
         tip, stress = solve_tip_and_root_stress(beam)
         volume = beam.length * WIDTH_M * section.height
         relative_differences += [
-            abs(tip / analytical.tip_deflection(beam, MATERIAL, FORCE_N) - 1),
-            abs(stress / analytical.bending_stress(beam, FORCE_N, x=0) - 1),
+            abs(tip / analytical.tip_deflection(beam, MATERIAL, LOAD) - 1),
+            abs(stress / analytical.bending_stress(beam, LOAD, x=0) - 1),
         ]
         rows.append(
             {

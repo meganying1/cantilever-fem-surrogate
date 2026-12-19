@@ -7,11 +7,13 @@ from tabulate import tabulate
 from beam_design.analytical import tip_deflection
 from beam_design.fem import make_basis, make_mesh, solve_cantilever
 from beam_design.geometry import Beam, Circle, HollowCircle, Rectangle
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 LENGTH_M = 0.300
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10.0
+LOAD = TipLoad(FORCE_N)
 N_ELEMENTS = 1
 INNER_TO_OUTER_DIAMETER = 0.80
 
@@ -37,7 +39,7 @@ def main() -> None:
     relative_differences = []
     for name, beam in beams:
         solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
-        analytical_tip = tip_deflection(beam, MATERIAL, FORCE_N)
+        analytical_tip = tip_deflection(beam, MATERIAL, LOAD)
         relative_differences.append(abs(solution[tip_dof] / analytical_tip - 1))
         fem_tip_mm = solution[tip_dof] * 1000
         analytical_tip_mm = analytical_tip * 1000

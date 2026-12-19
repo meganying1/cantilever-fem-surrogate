@@ -7,6 +7,7 @@ from beam_design import analytical
 from beam_design.analytical import tip_deflection
 from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
 from beam_design.geometry import Beam, Rectangle, TaperedBeam, TSection
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 
@@ -88,7 +89,7 @@ class CantileverTests(unittest.TestCase):
         beam = Beam(0.30, Rectangle(0.10, 0.010))
         material = Material(70e9)
         force_n = 10.0
-        expected_tip = tip_deflection(beam, material, force_n)
+        expected_tip = tip_deflection(beam, material, TipLoad(force_n))
 
         for n_elements in (1, 4):
             with self.subTest(n_elements=n_elements):
@@ -117,7 +118,9 @@ class BendingStressTests(unittest.TestCase):
             )
             for x in np.linspace(0, self.beam.length, 9):
                 with self.subTest(n_elements=n_elements, x=x):
-                    expected = analytical.bending_stress(self.beam, self.force_n, x)
+                    expected = analytical.bending_stress(
+                        self.beam, TipLoad(self.force_n), x
+                    )
                     actual = bending_stress(
                         self.beam, self.material, solution, n_elements, x
                     )
@@ -134,7 +137,9 @@ class BendingStressTests(unittest.TestCase):
         self.assertLess(expected, 0)
         np.testing.assert_allclose(actual, expected, rtol=1e-10)
         np.testing.assert_allclose(
-            actual, analytical.bending_stress(beam, self.force_n, 0), rtol=1e-10
+            actual,
+            analytical.bending_stress(beam, TipLoad(self.force_n), 0),
+            rtol=1e-10,
         )
 
     def test_position_outside_span(self):
@@ -152,7 +157,7 @@ class TaperedBeamTests(unittest.TestCase):
     def tip_error(self, n_elements):
         solution = solve_cantilever(self.beam, self.material, 10, n_elements)
         tip = solution[make_basis(make_mesh(self.beam, n_elements)).nodal_dofs[0, -1]]
-        return abs(tip / tip_deflection(self.beam, self.material, 10) - 1)
+        return abs(tip / tip_deflection(self.beam, self.material, TipLoad(10)) - 1)
 
     def test_tip_deflection_converges(self):
         # Hermite elements are no longer exact once EI varies, but the tip error
@@ -169,6 +174,6 @@ class TaperedBeamTests(unittest.TestCase):
             with self.subTest(x=x):
                 np.testing.assert_allclose(
                     bending_stress(self.beam, self.material, solution, 64, x),
-                    analytical.bending_stress(self.beam, 10, x),
+                    analytical.bending_stress(self.beam, TipLoad(10), x),
                     rtol=1e-4,
                 )

@@ -40,10 +40,12 @@ from tabulate import tabulate
 from beam_design import analytical
 from beam_design.fem import bending_stress, solve_cantilever
 from beam_design.geometry import Rectangle, TaperedBeam
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10.0
+LOAD = TipLoad(FORCE_N)
 LENGTH_M = 0.300
 ROOT = Rectangle(width=0.020, height=0.040)
 N_ELEMENTS = 32
@@ -91,9 +93,9 @@ def main() -> None:
         for offset, r_b, r_h in cases:
             tip = Rectangle(r_b * ROOT.width, r_h * ROOT.height)
             beam = TaperedBeam(LENGTH_M, ROOT, tip)
-            peak_x, peak = analytical.peak_bending_stress(beam, FORCE_N)
+            peak_x, peak = analytical.peak_bending_stress(beam, LOAD)
             fem_x, fem_stress = fem_peak(beam)
-            root = analytical.bending_stress(beam, FORCE_N, 0)
+            root = analytical.bending_stress(beam, LOAD, 0)
             expected = offset < 0
             leaves = peak_x > ROOT_TOLERANCE_M
             fem_leaves = fem_x > ROOT_TOLERANCE_M

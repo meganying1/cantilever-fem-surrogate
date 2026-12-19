@@ -18,10 +18,12 @@ from beam_design.geometry import (
     TSection,
     UChannel,
 )
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10.0
+LOAD = TipLoad(FORCE_N)
 LENGTH_M = 0.300
 N_ELEMENTS = 32
 TIP_TO_ROOT_RATIO = 0.4
@@ -57,12 +59,12 @@ def tapered_tip(section: CrossSection, direction: str) -> CrossSection:
 def main() -> None:
     rows = []
     for name, section in SECTIONS.items():
-        uniform_root = analytical.bending_stress(Beam(LENGTH_M, section), FORCE_N, 0)
+        uniform_root = analytical.bending_stress(Beam(LENGTH_M, section), LOAD, 0)
         for direction in ("width", "height"):
             beam = TaperedBeam(LENGTH_M, section, tapered_tip(section, direction))
-            peak_x, peak = analytical.peak_bending_stress(beam, FORCE_N)
+            peak_x, peak = analytical.peak_bending_stress(beam, LOAD)
             solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
-            root = analytical.bending_stress(beam, FORCE_N, 0)
+            root = analytical.bending_stress(beam, LOAD, 0)
             fem_root = bending_stress(beam, MATERIAL, solution, N_ELEMENTS, 0)
             fem_peak = bending_stress(beam, MATERIAL, solution, N_ELEMENTS, peak_x)
             rows.append(

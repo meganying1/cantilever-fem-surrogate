@@ -5,10 +5,12 @@ from tabulate import tabulate
 from beam_design import analytical
 from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
 from beam_design.geometry import Beam, Rectangle, TaperedBeam
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10.0
+LOAD = TipLoad(FORCE_N)
 LENGTH_M = 0.300
 WIDTH_M = 0.020
 MEAN_HEIGHT_M = 0.025
@@ -49,16 +51,16 @@ def main() -> None:
     rows = []
     for ratio in TIP_TO_ROOT_RATIOS:
         beam = make_beam(ratio)
-        peak_x, peak_stress = analytical.peak_bending_stress(beam, FORCE_N)
+        peak_x, peak_stress = analytical.peak_bending_stress(beam, LOAD)
         fem_tip, _ = fem_tip_and_stress(beam, N_ELEMENTS, peak_x)
         rows.append(
             {
                 "Tip/root height": ratio,
                 "Root h (mm)": beam.section_at(0).height * 1e3,
                 "Tip h (mm)": beam.section_at(LENGTH_M).height * 1e3,
-                "Tip (µm)": analytical.tip_deflection(beam, MATERIAL, FORCE_N) * 1e6,
+                "Tip (µm)": analytical.tip_deflection(beam, MATERIAL, LOAD) * 1e6,
                 "FEM tip (µm)": fem_tip * 1e6,
-                "Wall stress (MPa)": analytical.bending_stress(beam, FORCE_N, 0) / 1e6,
+                "Wall stress (MPa)": analytical.bending_stress(beam, LOAD, 0) / 1e6,
                 "Peak stress (MPa)": peak_stress / 1e6,
                 "Peak x (mm)": peak_x * 1e3,
                 "Predicted peak x (mm)": predicted_peak_x(ratio) * 1e3,
@@ -74,8 +76,8 @@ def main() -> None:
     )
 
     beam = make_beam(TIP_TO_ROOT_RATIOS[-1])
-    peak_x, peak_stress = analytical.peak_bending_stress(beam, FORCE_N)
-    exact_tip = analytical.tip_deflection(beam, MATERIAL, FORCE_N)
+    peak_x, peak_stress = analytical.peak_bending_stress(beam, LOAD)
+    exact_tip = analytical.tip_deflection(beam, MATERIAL, LOAD)
     convergence = []
     for n in CONVERGENCE_ELEMENTS:
         tip, stress = fem_tip_and_stress(beam, n, peak_x)

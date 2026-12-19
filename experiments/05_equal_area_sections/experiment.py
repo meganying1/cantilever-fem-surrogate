@@ -17,10 +17,12 @@ from beam_design.geometry import (
     TSection,
     UChannel,
 )
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10.0
+LOAD = TipLoad(FORCE_N)
 LENGTH_M = 0.300
 AREA_M2 = 480e-6
 HEIGHT_M = 0.040
@@ -57,8 +59,8 @@ def main() -> None:
             {
                 "Section": name,
                 "I (cm⁴)": section.inertia * 1e8,
-                "Tip (µm)": tip_deflection(beam, MATERIAL, FORCE_N) * 1e6,
-                "Peak root stress (MPa)": bending_stress(beam, FORCE_N, x=0) / 1e6,
+                "Tip (µm)": tip_deflection(beam, MATERIAL, LOAD) * 1e6,
+                "Peak root stress (MPa)": bending_stress(beam, LOAD, x=0) / 1e6,
             }
         )
     rows.sort(key=lambda row: row["Tip (µm)"])

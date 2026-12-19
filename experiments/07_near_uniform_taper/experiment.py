@@ -20,10 +20,12 @@ from beam_design.geometry import (
     TSection,
     UChannel,
 )
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10.0
+LOAD = TipLoad(FORCE_N)
 LENGTH_M = 0.300
 N_ELEMENTS = 16
 # The tip section is the root section with every dimension scaled by 1 - taper.
@@ -56,11 +58,11 @@ def scaled(section: CrossSection, factor: float) -> CrossSection:
 
 def results(beam: Beam | TaperedBeam) -> tuple[float, float, float, float]:
     """Return analytical tip, analytical peak stress, FEM tip and FEM peak stress."""
-    x, stress = analytical.peak_bending_stress(beam, FORCE_N)
+    x, stress = analytical.peak_bending_stress(beam, LOAD)
     solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
     fem_tip = solution[make_basis(make_mesh(beam, N_ELEMENTS)).nodal_dofs[0, -1]]
     return (
-        analytical.tip_deflection(beam, MATERIAL, FORCE_N),
+        analytical.tip_deflection(beam, MATERIAL, LOAD),
         stress,
         fem_tip,
         bending_stress(beam, MATERIAL, solution, N_ELEMENTS, x),

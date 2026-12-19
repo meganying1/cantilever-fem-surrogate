@@ -16,10 +16,12 @@ from beam_design.geometry import (
     TSection,
     UChannel,
 )
+from beam_design.loads import TipLoad
 from beam_design.material import Material
 
 MATERIAL = Material(youngs_modulus=70e9)
 FORCE_N = 10.0
+LOAD = TipLoad(FORCE_N)
 LENGTH_M = 0.300
 N_ELEMENTS = 4
 # The root, plus a point inside an element rather than on a node.
@@ -52,12 +54,10 @@ def compare(beam: Beam) -> tuple[float, float, float]:
     solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
     basis = make_basis(make_mesh(beam, N_ELEMENTS))
     tip = solution[basis.nodal_dofs[0, -1]]
-    differences = [abs(tip / analytical.tip_deflection(beam, MATERIAL, FORCE_N) - 1)]
+    differences = [abs(tip / analytical.tip_deflection(beam, MATERIAL, LOAD) - 1)]
     for x in STRESS_POSITIONS_M:
         stress = bending_stress(beam, MATERIAL, solution, N_ELEMENTS, x)
-        differences.append(
-            abs(stress / analytical.bending_stress(beam, FORCE_N, x) - 1)
-        )
+        differences.append(abs(stress / analytical.bending_stress(beam, LOAD, x) - 1))
     root_stress = bending_stress(beam, MATERIAL, solution, N_ELEMENTS, x=0)
     return tip, root_stress, max(differences)
 
