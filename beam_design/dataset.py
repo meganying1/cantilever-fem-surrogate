@@ -1,0 +1,85 @@
+"""Uniform rectangular cantilevers under a tip load, labeled analytically.
+
+Run ``python -m beam_design.dataset`` from the repository root to regenerate the CSV.
+"""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ._validation import require_positive_integer
+from .analytical import bending_stress, tip_deflection
+from .geometry import Beam, Rectangle
+from .loads import TipLoad
+from .material import Material
+
+# (low, high) in SI units, sampled log-uniformly.
+RANGES = {
+    "length_m": (0.1, 1.0),
+    "width_m": (0.005, 0.05),
+    "height_m": (0.005, 0.1),
+    "force_n": (1.0, 100.0),
+    "youngs_modulus_pa": (10e9, 200e9),
+}
+MAX_DEFLECTION_RATIO = 0.1  # tip deflection / length
+LABEL_COLUMNS = ["inertia_m4", "extreme_fiber_m", "tip_deflection_m", "root_stress_pa"]
+DEFAULT_SIZE = 1000
+DEFAULT_PATH = Path("data") / "uniform_rectangles_tip_load.csv"
+
+
+def sample_uniform_rectangles(n: int, seed: int = 0) -> pd.DataFrame:
+    """Return n sampled designs with their I, c, tip deflection and root stress."""
+    require_positive_integer("n", n)
+    rng = np.random.default_rng(seed)
+    batches = []
+    kept = 0
+    while kept < n:
+        batch = _sample_designs(rng, n - kept)
+        # Euler-Bernoulli assumes small deflections, so larger ones are not valid
+        # labels. Rejected designs are replaced with fresh samples.
+        batch = batch[batch.tip_deflection_m <= MAX_DEFLECTION_RATIO * batch.length_m]
+        batches.append(batch)
+        kept += len(batch)
+    return pd.concat(batches, ignore_index=True)
+
+
+def _sample_designs(rng: np.random.Generator, n: int) -> pd.DataFrame:
+    # Log-uniform sampling covers each factor of 10 equally, which suits power laws
+    # like δ = F L³ / (3 E I). Uniform sampling would leave small beams sparse.
+    designs = pd.DataFrame(
+        {
+            name: np.exp(rng.uniform(np.log(low), np.log(high), n))
+            for name, (low, high) in RANGES.items()
+        }
+    )
+    labels = [
+        _label(
+            row.length_m, row.width_m, row.height_m, row.force_n, row.youngs_modulus_pa
+        )
+        for row in designs.itertuples(index=False)
+    ]
+    return pd.concat([designs, pd.DataFrame(labels, columns=LABEL_COLUMNS)], axis=1)
+
+
+def _label(
+    length: float, width: float, height: float, force: float, modulus: float
+) -> tuple[float, float, float, float]:
+    section = Rectangle(width=width, height=height)
+    beam = Beam(length=length, cross_section=section)
+    load = TipLoad(force)
+    return (
+        section.inertia,
+        section.extreme_fiber_offset,
+        tip_deflection(beam, Material(youngs_modulus=modulus), load),
+        bending_stress(beam, load, 0),
+    )
+
+
+def main() -> None:
+    DEFAULT_PATH.parent.mkdir(exist_ok=True)
+    sample_uniform_rectangles(DEFAULT_SIZE).to_csv(DEFAULT_PATH, index=False)
+
+
+if __name__ == "__main__":
+    main()

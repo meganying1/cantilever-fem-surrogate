@@ -11,10 +11,11 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
+data = ["pandas"]
 dev = ["ruff==0.15.20"]
 experiments = ["tabulate>=0.9"]
 solver = ["numpy","scipy","scikit-fem","matplotlib"]
-learning = ["numpy","scikit-learn","torch"]
+learning = ["numpy","pandas","scikit-learn","torch"]
 
 [tool.setuptools]
 packages = ["beam_design"]
