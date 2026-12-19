@@ -29,8 +29,8 @@ python -m experiments.<folder>.experiment
 | --- | --- |
 | [`01_uniform_beam_analytical`](experiments/01_uniform_beam_analytical/README.md) | Can a longer rectangular cantilever match a shorter one's tip deflection? |
 | [`02_matched_inertia_fem`](experiments/02_matched_inertia_fem/README.md) | Do rectangular and circular sections with the same I deflect the same? |
-| [`03_uniform_beam_fem`](experiments/03_uniform_beam_fem/README.md) | Does FEM reproduce the closed-form results of experiment 01? |
-| [`04_cross_section_fem_check`](experiments/04_cross_section_fem_check/README.md) | Does FEM match the closed form for every cross-section type? |
+| [`03_uniform_beam_fem`](experiments/03_uniform_beam_fem/README.md) | Does FEM reproduce the analytical results of experiment 01? |
+| [`04_cross_section_fem_check`](experiments/04_cross_section_fem_check/README.md) | Does FEM match the analytical results for every cross-section type? |
 | [`05_equal_area_sections`](experiments/05_equal_area_sections/README.md) | Which section shape is stiffest and strongest for the same area? |
 | [`06_tapered_beam`](experiments/06_tapered_beam/README.md) | How does tapering change deflection and where stress peaks? |
 | [`07_near_uniform_taper`](experiments/07_near_uniform_taper/README.md) | Do tapered-beam results approach uniform-beam ones as the taper vanishes? |

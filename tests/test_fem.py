@@ -112,7 +112,7 @@ class BendingStressTests(unittest.TestCase):
         self.material = Material(70e9)
         self.force_n = 10.0
 
-    def test_matches_closed_form_along_span(self):
+    def test_matches_analytical_along_span(self):
         # With 4 elements, these points hit the clamp, element midpoints,
         # interior nodes, and the tip.
         for n_elements in (1, 4):

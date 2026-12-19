@@ -1,6 +1,6 @@
 # Uniform beam comparison with finite elements
 
-Does the finite element solver reproduce the closed-form tip deflection and
+Does the finite element solver reproduce the analytical tip deflection and
 root stress from the [uniform beam experiment](../01_uniform_beam_analytical/README.md)?
 
 ## Method
@@ -20,8 +20,8 @@ the curvature `u″` of the Hermite solution at the clamp.
 
 ## Prediction
 
-The closed-form deflection under a tip load is a cubic in x. Cubic Hermite
-elements contain this shape exactly, so FEM should match the closed-form
+The exact deflection under a tip load is a cubic in x. Cubic Hermite
+elements contain this shape exactly, so FEM should match the analytical
 values to floating-point precision.
 
 ## Results
@@ -32,5 +32,5 @@ values to floating-point precision.
 | A | 360 | 10 | 0.266606 | 2.16 | 360 |
 | B | 360 | 12 | 0.154286 | 1.50 | 432 |
 
-The largest relative difference from the closed-form tip deflection and root
+The largest relative difference from the analytical tip deflection and root
 stress is `2.0e-15`, consistent with floating-point rounding.

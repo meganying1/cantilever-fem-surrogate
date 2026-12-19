@@ -1,6 +1,6 @@
 # Cross-section FEM check
 
-Does the finite element solver match the closed-form tip deflection and peak
+Does the finite element solver match the analytical tip deflection and peak
 bending stress for every cross-section type?
 
 ## Method
@@ -22,7 +22,7 @@ L/3, which lies inside an element rather than on a node.
 
 The deflection under a tip load is cubic in x, which cubic Hermite elements
 represent exactly. Section shape only changes I and the neutral axis distance
-c, so FEM should match the closed form to floating-point precision for every
+c, so FEM should match the analytical results to floating-point precision for every
 section.
 
 ## Results

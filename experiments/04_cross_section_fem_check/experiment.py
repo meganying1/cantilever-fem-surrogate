@@ -1,4 +1,4 @@
-"""Check the FEM solver against closed-form results for every cross-section type."""
+"""Check the FEM solver against analytical results for every cross-section type."""
 
 from tabulate import tabulate
 
@@ -50,7 +50,7 @@ SECTIONS = {
 
 def compare(beam: Beam) -> tuple[float, float, float]:
     """Return FEM tip deflection (m), FEM peak root stress (Pa), and the largest
-    relative difference from the closed-form tip deflection and stresses."""
+    relative difference from the analytical tip deflection and stresses."""
     solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
     basis = make_basis(make_mesh(beam, N_ELEMENTS))
     tip = solution[basis.nodal_dofs[0, -1]]

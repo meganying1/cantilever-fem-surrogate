@@ -62,7 +62,7 @@ def main() -> None:
         )
     )
     print(
-        "The largest relative difference from the closed-form tip deflection "
+        "The largest relative difference from the analytical tip deflection "
         f"and root stress is {max(relative_differences):.3e}."
     )
 

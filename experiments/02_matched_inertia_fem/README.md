@@ -13,7 +13,7 @@ axis. For the hollow circle, set the ratio `r` of inner to outer diameter to
 0.80. The hollow section has `I = π * (d_outer**4 - d_inner**4) / 64`, so the
 matching outer diameter is `d_outer = d / (1 - r**4) ** 0.25`. Use the
 unrounded diameters in the solve. Compare a one-element cubic Hermite FEM
-solution with the closed-form result for each uniform beam.
+solution with the analytical result for each uniform beam.
 
 Follow the [setup instructions](../../README.md#experiments)
 and run this command from the project root.
@@ -28,14 +28,14 @@ In linear Euler–Bernoulli bending, the tip deflection for this load is
 `F * L**3 / (3 * E * I)`. With load, span, modulus, and second moment of area
 held fixed, all three beams should deflect by the same amount.
 
-| Section | Dimensions (mm) | I (m⁴) | FEM tip (mm) | Closed-form tip (mm) |
+| Section | Dimensions (mm) | I (m⁴) | FEM tip (mm) | Analytical tip (mm) |
 | --- | --- | ---: | ---: | ---: |
 | Rectangle | 100 × 10 | 8.333333333e−9 | 0.154286 | 0.154286 |
 | Solid circle | ⌀20.298419 | 8.333333333e−9 | 0.154286 | 0.154286 |
 | Hollow circle | ⌀23.156644 outer, ⌀18.525316 inner | 8.333333333e−9 | 0.154286 | 0.154286 |
 
 All deflections are downward. The largest difference between FEM results is
-`1.4e-16 mm`, and the largest relative difference from the closed-form tip
+`1.4e-16 mm`, and the largest relative difference from the analytical tip
 deflection is `2.0e-15`. Both are consistent with floating-point rounding.
 
 ## Surrogate follow-up

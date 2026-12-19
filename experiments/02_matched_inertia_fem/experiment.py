@@ -67,7 +67,7 @@ def main() -> None:
     spread_mm = max(fem_tips_mm) - min(fem_tips_mm)
     print(f"The largest difference between FEM tip deflections is {spread_mm:.3e} mm.")
     print(
-        "The largest relative difference from the closed-form tip deflection "
+        "The largest relative difference from the analytical tip deflection "
         f"is {max(relative_differences):.3e}."
     )
 
