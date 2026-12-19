@@ -1,9 +1,15 @@
 """When does peak bending stress leave the root of a tapered rectangular beam?
 
-Width and height taper linearly from the root (t = 0) to the tip (t = 1), with
-tip-to-root ratios r_b and r_h. Writing a = 1 - r_b and c = 1 - r_h,
+With M = F (L - x), y = h / 2 and I = b h**3 / 12, the stress along a beam whose
+width and height both taper is
 
-    sigma(t) = M y / I = 6 F L (1 - t) / (b_root h_root**2 (1 - a t) (1 - c t)**2).
+    sigma(x) = M y / I = 6 F (L - x) / (b(x) h(x)**2).
+
+Width and height taper linearly from the root (t = x / L = 0) to the tip
+(t = 1), with tip-to-root ratios r_b and r_h. Writing a = 1 - r_b and
+c = 1 - r_h, so b(t) = b_root (1 - a t) and h(t) = h_root (1 - c t),
+
+    sigma(t) = 6 F L (1 - t) / (b_root h_root**2 (1 - a t) (1 - c t)**2).
 
 Moving out from the root, the moment F L (1 - t) falls at relative rate 1, while
 the section modulus b h**2 / 6 falls at relative rate a + 2 c, since h is

@@ -22,8 +22,13 @@ and lands on it exactly. FEM uses 32 elements, and its peak is the largest of
 
 ## Prediction
 
-With `a = 1 - r_b`, `c = 1 - r_h` and `t = x / L`, the stress along the
-span is `M y / I`, which gives
+With `M = F (L - x)`, `y = h / 2` and `I = b h³ / 12`, the stress along a beam
+whose width and height both taper is
+
+`sigma(x) = M y / I = 6 F (L - x) / (b(x) h(x)²)`.
+
+Writing `a = 1 - r_b`, `c = 1 - r_h` and `t = x / L`, so that
+`b(t) = b_root (1 - a t)` and `h(t) = h_root (1 - c t)`, this becomes
 
 `sigma(t) ∝ (1 - t) / ((1 - a t) (1 - c t)²)`.
 
