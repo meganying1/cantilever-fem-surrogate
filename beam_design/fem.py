@@ -15,7 +15,7 @@ from skfem import (
 from skfem.helpers import dd, ddot
 
 from ._validation import require_position, require_positive_integer
-from .geometry import Beam
+from .geometry import Beam, TaperedBeam
 from .material import Material
 
 
@@ -28,7 +28,7 @@ def stiffness(u, v, w):
     return w.EI * ddot(dd(u), dd(v))
 
 
-def make_mesh(beam: Beam, n_elements: int) -> MeshLine1:
+def make_mesh(beam: Beam | TaperedBeam, n_elements: int) -> MeshLine1:
     """Divide the span from 0 to beam.length (meters) into equal elements."""
     require_positive_integer("n_elements", n_elements)
     return MeshLine(np.linspace(0, beam.length, int(n_elements) + 1))
@@ -43,11 +43,14 @@ def make_basis(mesh: MeshLine1) -> Basis:
 
 
 def make_assembly(
-    mesh: MeshLine1, beam: Beam, material: Material, force_n: float
+    mesh: MeshLine1, beam: Beam | TaperedBeam, material: Material, force_n: float
 ) -> tuple[csr_matrix, np.ndarray]:
     """Assemble the unconstrained system for a tip force in newtons, positive downward."""
-    EI = material.youngs_modulus * beam.cross_section.inertia
     basis = make_basis(mesh)
+    # EI varies along a tapered beam, so evaluate it at every quadrature point.
+    x = basis.global_coordinates().value[0]
+    inertia = np.vectorize(lambda s: beam.section_at(s).inertia)(x)
+    EI = material.youngs_modulus * inertia
 
     # B = [N₁″, …, N₄″]. For each test Nᵢ (row) and trial Nⱼ (column),
     # asm integrates (Bᵀ EI B)ᵢⱼ = EI Nᵢ″ Nⱼ″ and sums contributions at shared DOFs.
@@ -65,7 +68,7 @@ def make_assembly(
 
 
 def solve_cantilever(
-    beam: Beam, material: Material, force_n: float, n_elements: int
+    beam: Beam | TaperedBeam, material: Material, force_n: float, n_elements: int
 ) -> np.ndarray:
     """Return the full Hermite vector of displacements (m) and slopes (rad).
 
@@ -88,7 +91,7 @@ def solve_cantilever(
 
 
 def bending_stress(
-    beam: Beam,
+    beam: Beam | TaperedBeam,
     material: Material,
     solution: np.ndarray,
     n_elements: int,
@@ -116,5 +119,5 @@ def bending_stress(
     # With displacement positive downward, positive u″ stretches fibers above the
     # neutral axis, so stress at height y above it is E * u″ * y.
     return float(
-        material.youngs_modulus * curvature * beam.cross_section.extreme_fiber_offset
+        material.youngs_modulus * curvature * beam.section_at(x).extreme_fiber_offset
     )

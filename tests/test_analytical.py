@@ -165,6 +165,36 @@ class TaperedAnalyticalTests(unittest.TestCase):
         self.assertAlmostEqual(x, 0.20, delta=1e-6)
         self.assertAlmostEqual(stress / (6 * 1.0 / (0.020 * 0.020**2)), 1, delta=1e-9)
 
+    def test_peak_stress_matches_rectangle_formula(self):
+        # Width b0 (1 - a t) and height h0 (1 - b t) with t = x / L give
+        # sigma ~ (1 - t) / ((1 - a t) (1 - b t)^2). Setting d(ln sigma)/dt = 0:
+        # 2 a b t^2 - b (1 + 3 a) t + (2 b + a - 1) = 0.
+        cases = [
+            (Rectangle(0.030, 0.040), Rectangle(0.015, 0.010)),
+            (Rectangle(0.020, 0.040), Rectangle(0.010, 0.010)),
+        ]
+        for root, tip in cases:
+            with self.subTest(root=root, tip=tip):
+                a = 1 - tip.width / root.width
+                b = 1 - tip.height / root.height
+                quadratic = (2 * a * b, -b * (1 + 3 * a), 2 * b + a - 1)
+                p, q, r = quadratic
+                t = (-q - math.sqrt(q**2 - 4 * p * r)) / (2 * p)
+                x, _ = peak_bending_stress(TaperedBeam(0.30, root, tip), 10)
+                self.assertAlmostEqual(x, 0.30 * t, delta=1e-6)
+
+    def test_peak_stress_matches_circle_formula(self):
+        # sigma ~ (1 - t) / (1 - b t)^3 peaks at t = (3 b - 1) / (2 b).
+        beam = TaperedBeam(0.30, Circle(0.040), Circle(0.010))
+        b = 0.75
+        x, _ = peak_bending_stress(beam, 10)
+        self.assertAlmostEqual(x, 0.30 * (3 * b - 1) / (2 * b), delta=1e-6)
+
+    def test_width_taper_peaks_at_wall(self):
+        beam = TaperedBeam(0.30, Rectangle(0.040, 0.020), Rectangle(0.010, 0.020))
+        x, _ = peak_bending_stress(beam, 10)
+        self.assertEqual(x, 0)
+
     def test_uniform_peak_at_wall(self):
         beam = Beam(0.30, self.root)
         x, stress = peak_bending_stress(beam, force_n=-10)

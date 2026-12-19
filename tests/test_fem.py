@@ -6,7 +6,7 @@ import numpy as np
 from beam_design import analytical
 from beam_design.analytical import tip_deflection
 from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
-from beam_design.geometry import Beam, Rectangle, TSection
+from beam_design.geometry import Beam, Rectangle, TaperedBeam, TSection
 from beam_design.material import Material
 
 
@@ -142,3 +142,33 @@ class BendingStressTests(unittest.TestCase):
         for x in (-0.01, 0.31):
             with self.subTest(x=x), self.assertRaisesRegex(ValueError, "x must be"):
                 bending_stress(self.beam, self.material, solution, 1, x)
+
+
+class TaperedBeamTests(unittest.TestCase):
+    def setUp(self):
+        self.beam = TaperedBeam(0.30, Rectangle(0.020, 0.040), Rectangle(0.020, 0.010))
+        self.material = Material(70e9)
+
+    def tip_error(self, n_elements):
+        solution = solve_cantilever(self.beam, self.material, 10, n_elements)
+        tip = solution[make_basis(make_mesh(self.beam, n_elements)).nodal_dofs[0, -1]]
+        return abs(tip / tip_deflection(self.beam, self.material, 10) - 1)
+
+    def test_tip_deflection_converges(self):
+        # Hermite elements are no longer exact once EI varies, but the tip error
+        # falls about 16 times per halving of the element size.
+        coarse, fine = self.tip_error(8), self.tip_error(32)
+        self.assertLess(fine, coarse / 100)
+        self.assertLess(fine, 1e-5)
+
+    def test_stress_converges(self):
+        # u″ is only linear within each element, so stress converges more slowly
+        # than deflection.
+        solution = solve_cantilever(self.beam, self.material, 10, 64)
+        for x in (0, 0.1, 0.2):
+            with self.subTest(x=x):
+                np.testing.assert_allclose(
+                    bending_stress(self.beam, self.material, solution, 64, x),
+                    analytical.bending_stress(self.beam, 10, x),
+                    rtol=1e-4,
+                )
