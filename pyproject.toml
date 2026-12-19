@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "scientific-ml-design"
+name = "cantilever-fem-surrogate"
 version = "0.1.0"
 readme = "README.md"
 license = {file = "LICENSE"}
