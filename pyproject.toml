@@ -30,3 +30,4 @@ extend-select = [
     "NPY",   # NumPy
     "PERF",  # Performance
 ]
+allowed-confusables = ["×"]

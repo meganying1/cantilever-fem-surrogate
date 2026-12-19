@@ -67,4 +67,6 @@ class Beam:
     def __post_init__(self) -> None:
         require_positive("length", self.length)
         if not isinstance(self.cross_section, CrossSection):
-            raise TypeError("cross_section must be a Rectangle, Circle, or HollowCircle")
+            raise TypeError(
+                "cross_section must be a Rectangle, Circle, or HollowCircle"
+            )
