@@ -35,7 +35,8 @@ held fixed, all three beams should deflect by the same amount.
 | Hollow circle | ⌀23.156644 outer, ⌀18.525316 inner | 8.333333333e−9 | 0.154286 | 0.154286 |
 
 All deflections are downward. The largest difference between FEM results is
-`1.4e-16 mm`, consistent with floating-point rounding.
+`1.4e-16 mm`, and the largest relative difference from the closed-form tip
+deflection is `2.0e-15`. Both are consistent with floating-point rounding.
 
 ## Surrogate follow-up
 

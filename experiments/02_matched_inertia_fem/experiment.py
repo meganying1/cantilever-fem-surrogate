@@ -34,10 +34,13 @@ def main() -> None:
     tip_dof = basis.nodal_dofs[0, -1]
     rows = []
     fem_tips_mm = []
+    relative_differences = []
     for name, beam in beams:
         solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
+        analytical_tip = tip_deflection(beam, MATERIAL, FORCE_N)
+        relative_differences.append(abs(solution[tip_dof] / analytical_tip - 1))
         fem_tip_mm = solution[tip_dof] * 1000
-        analytical_tip_mm = tip_deflection(beam, MATERIAL, FORCE_N) * 1000
+        analytical_tip_mm = analytical_tip * 1000
         fem_tips_mm.append(fem_tip_mm)
         rows.append((name, beam.cross_section.inertia, fem_tip_mm, analytical_tip_mm))
 
@@ -61,6 +64,10 @@ def main() -> None:
     )
     spread_mm = max(fem_tips_mm) - min(fem_tips_mm)
     print(f"The largest difference between FEM tip deflections is {spread_mm:.3e} mm.")
+    print(
+        "The largest relative difference from the closed-form tip deflection "
+        f"is {max(relative_differences):.3e}."
+    )
 
 
 if __name__ == "__main__":
