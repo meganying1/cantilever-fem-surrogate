@@ -141,6 +141,8 @@ class GeometryTests(unittest.TestCase):
         ):
             with self.subTest(section=section):
                 self.assertEqual(section.top_fiber_distance, section.height / 2)
+                self.assertEqual(section.bottom_fiber_distance, section.height / 2)
+                self.assertEqual(section.extreme_fiber_offset, section.height / 2)
 
     def test_t_section(self):
         b, h, tf, tw = 0.1, 0.02, 0.002, 0.004
@@ -153,6 +155,9 @@ class GeometryTests(unittest.TestCase):
         inertia_about_top = (b * tf**3 + tw * (h**3 - tf**3)) / 3
         self.assertAlmostEqual(section.top_fiber_distance, neutral_axis, delta=1e-15)
         self.assertLess(section.top_fiber_distance, h / 2)
+        self.assertAlmostEqual(
+            section.extreme_fiber_offset, -(h - neutral_axis), delta=1e-15
+        )
         self.assertAlmostEqual(
             section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
         )
@@ -186,6 +191,7 @@ class GeometryTests(unittest.TestCase):
         inertia_about_top = (t * h**3 + (b - t) * (h**3 - (h - t) ** 3)) / 3
         self.assertAlmostEqual(section.top_fiber_distance, neutral_axis, delta=1e-15)
         self.assertGreater(section.top_fiber_distance, h / 2)
+        self.assertEqual(section.extreme_fiber_offset, section.top_fiber_distance)
         self.assertAlmostEqual(
             section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
         )
@@ -215,6 +221,7 @@ class GeometryTests(unittest.TestCase):
         inertia_about_top = (b * (h**3 - wall_height**3) + 2 * t * wall_height**3) / 3
         self.assertAlmostEqual(section.top_fiber_distance, neutral_axis, delta=1e-15)
         self.assertGreater(section.top_fiber_distance, h / 2)
+        self.assertEqual(section.extreme_fiber_offset, section.top_fiber_distance)
         self.assertAlmostEqual(
             section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
         )

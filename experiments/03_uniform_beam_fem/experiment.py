@@ -21,7 +21,7 @@ DESIGNS = {
 
 
 def solve_tip_and_root_stress(beam: Beam) -> tuple[float, float]:
-    """Return FEM tip deflection (m) and top-fiber root stress (Pa)."""
+    """Return FEM tip deflection (m) and peak root stress (Pa)."""
     solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
     basis = make_basis(make_mesh(beam, N_ELEMENTS))
     tip = solution[basis.nodal_dofs[0, -1]]

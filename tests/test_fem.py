@@ -129,7 +129,9 @@ class BendingStressTests(unittest.TestCase):
         solution = solve_cantilever(beam, self.material, self.force_n, 1)
         actual = bending_stress(beam, self.material, solution, 1, 0)
         moment = self.force_n * beam.length
-        expected = moment * section.top_fiber_distance / section.inertia
+        expected = moment * section.extreme_fiber_offset / section.inertia
+        # The bottom of the web, in compression, is farthest from the neutral axis.
+        self.assertLess(expected, 0)
         np.testing.assert_allclose(actual, expected, rtol=1e-10)
         np.testing.assert_allclose(
             actual, analytical.bending_stress(beam, self.force_n, 0), rtol=1e-10

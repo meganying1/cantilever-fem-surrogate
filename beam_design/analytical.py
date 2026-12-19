@@ -34,7 +34,10 @@ def bending_moment(beam: Beam, force_n: float, x: float) -> float:
 
 
 def bending_stress(beam: Beam, force_n: float, x: float) -> float:
-    """Return top-fiber bending stress in Pa at x, positive in tension."""
+    """Return peak bending stress in Pa at x, positive in tension.
+
+    The peak is at the fiber farthest from the neutral axis.
+    """
     moment = bending_moment(beam, force_n, x)
     section = beam.cross_section
-    return moment * section.top_fiber_distance / section.inertia
+    return moment * section.extreme_fiber_offset / section.inertia

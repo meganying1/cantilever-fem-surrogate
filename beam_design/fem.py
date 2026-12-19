@@ -94,7 +94,9 @@ def bending_stress(
     n_elements: int,
     x: float,
 ) -> float:
-    """Return top-fiber bending stress in Pa at x, positive in tension.
+    """Return peak bending stress in Pa at x, positive in tension.
+
+    The peak is at the fiber farthest from the neutral axis.
 
     The solution is the Hermite vector from solve_cantilever on n_elements.
     """
@@ -111,7 +113,8 @@ def bending_stress(
         curvature += (
             solution[basis.element_dofs[i, element[0]]] * shape.hess[0, 0, 0, 0]
         )
-    # With displacement positive downward, positive u″ stretches the top fiber.
+    # With displacement positive downward, positive u″ stretches fibers above the
+    # neutral axis, so stress at height y above it is E * u″ * y.
     return float(
-        material.youngs_modulus * curvature * beam.cross_section.top_fiber_distance
+        material.youngs_modulus * curvature * beam.cross_section.extreme_fiber_offset
     )

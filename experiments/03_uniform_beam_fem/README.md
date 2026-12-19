@@ -14,7 +14,7 @@ python -m experiments.03_uniform_beam_fem.experiment
 
 Use the same three designs, load, width, and Young's modulus as experiment 01.
 Solve each cantilever with one cubic Hermite element. Read the tip deflection
-from the tip displacement DOF. Compute the top-fiber root stress
+from the tip displacement DOF. Compute the peak root stress
 `E * u″(0) * (h / 2)` with `beam_design.fem.bending_stress`, which evaluates
 the curvature `u″` of the Hermite solution at the clamp.
 
