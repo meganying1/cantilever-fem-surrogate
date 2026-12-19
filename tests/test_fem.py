@@ -1,5 +1,6 @@
 import math
 import unittest
+from itertools import pairwise
 
 import numpy as np
 
@@ -7,7 +8,7 @@ from beam_design import analytical
 from beam_design.analytical import tip_deflection
 from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
 from beam_design.geometry import Beam, Rectangle, TaperedBeam, TSection
-from beam_design.loads import TipLoad
+from beam_design.loads import DistributedLoad, TipLoad
 from beam_design.material import Material
 
 
@@ -94,7 +95,9 @@ class CantileverTests(unittest.TestCase):
         for n_elements in (1, 4):
             with self.subTest(n_elements=n_elements):
                 basis = make_basis(make_mesh(beam, n_elements))
-                solution = solve_cantilever(beam, material, force_n, n_elements)
+                solution = solve_cantilever(
+                    beam, material, TipLoad(force_n), n_elements
+                )
 
                 self.assertEqual(solution.shape, (basis.N,))
                 np.testing.assert_array_equal(solution[basis.nodal_dofs[:, 0]], 0.0)
@@ -114,7 +117,7 @@ class BendingStressTests(unittest.TestCase):
         # interior nodes, and the tip.
         for n_elements in (1, 4):
             solution = solve_cantilever(
-                self.beam, self.material, self.force_n, n_elements
+                self.beam, self.material, TipLoad(self.force_n), n_elements
             )
             for x in np.linspace(0, self.beam.length, 9):
                 with self.subTest(n_elements=n_elements, x=x):
@@ -129,7 +132,7 @@ class BendingStressTests(unittest.TestCase):
     def test_t_section_uses_offset_neutral_axis(self):
         beam = Beam(0.30, TSection(0.10, 0.020, 0.002, 0.004))
         section = beam.cross_section
-        solution = solve_cantilever(beam, self.material, self.force_n, 1)
+        solution = solve_cantilever(beam, self.material, TipLoad(self.force_n), 1)
         actual = bending_stress(beam, self.material, solution, 1, 0)
         moment = self.force_n * beam.length
         expected = moment * section.extreme_fiber_offset / section.inertia
@@ -143,7 +146,7 @@ class BendingStressTests(unittest.TestCase):
         )
 
     def test_position_outside_span(self):
-        solution = solve_cantilever(self.beam, self.material, self.force_n, 1)
+        solution = solve_cantilever(self.beam, self.material, TipLoad(self.force_n), 1)
         for x in (-0.01, 0.31):
             with self.subTest(x=x), self.assertRaisesRegex(ValueError, "x must be"):
                 bending_stress(self.beam, self.material, solution, 1, x)
@@ -155,7 +158,7 @@ class TaperedBeamTests(unittest.TestCase):
         self.material = Material(70e9)
 
     def tip_error(self, n_elements):
-        solution = solve_cantilever(self.beam, self.material, 10, n_elements)
+        solution = solve_cantilever(self.beam, self.material, TipLoad(10), n_elements)
         tip = solution[make_basis(make_mesh(self.beam, n_elements)).nodal_dofs[0, -1]]
         return abs(tip / tip_deflection(self.beam, self.material, TipLoad(10)) - 1)
 
@@ -169,7 +172,7 @@ class TaperedBeamTests(unittest.TestCase):
     def test_stress_converges(self):
         # u″ is only linear within each element, so stress converges more slowly
         # than deflection.
-        solution = solve_cantilever(self.beam, self.material, 10, 64)
+        solution = solve_cantilever(self.beam, self.material, TipLoad(10), 64)
         for x in (0, 0.1, 0.2):
             with self.subTest(x=x):
                 np.testing.assert_allclose(
@@ -177,3 +180,57 @@ class TaperedBeamTests(unittest.TestCase):
                     analytical.bending_stress(self.beam, TipLoad(10), x),
                     rtol=1e-4,
                 )
+
+
+class DistributedLoadTests(unittest.TestCase):
+    def setUp(self):
+        self.material = Material(youngs_modulus=70e9)
+        self.beam = Beam(0.30, Rectangle(width=0.020, height=0.040))
+        self.load = DistributedLoad(100)
+
+    def test_nodal_deflection_matches_analytical(self):
+        # The exact deflection is quartic and the elements are cubic, but Hermite
+        # nodal values are still exact for uniform EI.
+        n_elements = 4
+        solution = solve_cantilever(self.beam, self.material, self.load, n_elements)
+        basis = make_basis(make_mesh(self.beam, n_elements))
+        tip = analytical.tip_deflection(self.beam, self.material, self.load)
+        for node, x in enumerate(basis.mesh.p[0]):
+            with self.subTest(x=x):
+                expected = analytical.deflection(self.beam, self.material, self.load, x)
+                actual = solution[basis.nodal_dofs[0, node]]
+                self.assertAlmostEqual(actual / tip, expected / tip, delta=1e-12)
+
+    def test_nodal_stress_error_is_w_h_squared_over_12(self):
+        # The exact moment is quadratic but u'' is linear in each element. At the
+        # nodes the FEM moment is low by w h**2 / 12, so stress converges as h**2.
+        section = self.beam.cross_section
+        stress_per_moment = section.extreme_fiber_offset / section.inertia
+        for n_elements in (4, 8, 16):
+            solution = solve_cantilever(self.beam, self.material, self.load, n_elements)
+            h = self.beam.length / n_elements
+            offset = self.load.force_n_per_m * h**2 / 12 * stress_per_moment
+            for x in (0, 0.15, 0.30):
+                with self.subTest(n_elements=n_elements, x=x):
+                    actual = bending_stress(
+                        self.beam, self.material, solution, n_elements, x
+                    )
+                    error = actual - analytical.bending_stress(self.beam, self.load, x)
+                    self.assertAlmostEqual(error / offset, -1, delta=1e-6)
+
+    def test_tapered_tip_converges(self):
+        beam = TaperedBeam(0.30, Rectangle(0.020, 0.040), Rectangle(0.020, 0.010))
+        expected = analytical.tip_deflection(beam, self.material, self.load)
+        errors = []
+        for n_elements in (8, 16, 32):
+            solution = solve_cantilever(beam, self.material, self.load, n_elements)
+            basis = make_basis(make_mesh(beam, n_elements))
+            tip = solution[basis.nodal_dofs[0, np.argmax(basis.mesh.p[0])]]
+            errors.append(abs(tip / expected - 1))
+        for coarse, fine in pairwise(errors):
+            self.assertGreater(coarse / fine, 6)
+        self.assertLess(errors[-1], 1e-6)
+
+    def test_rejects_scalar_force(self):
+        with self.assertRaises(TypeError):
+            solve_cantilever(self.beam, self.material, 10, 4)

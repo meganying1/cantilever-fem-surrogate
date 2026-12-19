@@ -63,7 +63,7 @@ def main() -> None:
         for direction in ("width", "height"):
             beam = TaperedBeam(LENGTH_M, section, tapered_tip(section, direction))
             peak_x, peak = analytical.peak_bending_stress(beam, LOAD)
-            solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
+            solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
             root = analytical.bending_stress(beam, LOAD, 0)
             fem_root = bending_stress(beam, MATERIAL, solution, N_ELEMENTS, 0)
             fem_peak = bending_stress(beam, MATERIAL, solution, N_ELEMENTS, peak_x)

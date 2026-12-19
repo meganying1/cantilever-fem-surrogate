@@ -79,7 +79,7 @@ def predicted_peak_t(r_b: float, r_h: float) -> float:
 
 def fem_peak(beam: TaperedBeam) -> tuple[float, float]:
     """Return (x, stress) of the largest sampled FEM stress magnitude."""
-    solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
+    solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
     xs = np.linspace(0, LENGTH_M, FEM_SAMPLES + 1)
     stresses = [bending_stress(beam, MATERIAL, solution, N_ELEMENTS, x) for x in xs]
     i = int(np.argmax(np.abs(stresses)))

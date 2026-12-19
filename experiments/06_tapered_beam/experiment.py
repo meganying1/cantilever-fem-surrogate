@@ -42,7 +42,7 @@ def fem_tip_and_stress(
     beam: Beam | TaperedBeam, n_elements: int, x: float
 ) -> tuple[float, float]:
     """Return FEM tip deflection (m) and stress at x (Pa)."""
-    solution = solve_cantilever(beam, MATERIAL, FORCE_N, n_elements)
+    solution = solve_cantilever(beam, MATERIAL, LOAD, n_elements)
     tip = solution[make_basis(make_mesh(beam, n_elements)).nodal_dofs[0, -1]]
     return tip, bending_stress(beam, MATERIAL, solution, n_elements, x)
 

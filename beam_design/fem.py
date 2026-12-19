@@ -6,6 +6,7 @@ from skfem import (
     Basis,
     BilinearForm,
     ElementLineHermite,
+    LinearForm,
     MeshLine,
     MeshLine1,
     asm,
@@ -16,6 +17,7 @@ from skfem.helpers import dd, ddot
 
 from ._validation import require_position, require_positive_integer
 from .geometry import Beam, TaperedBeam
+from .loads import DistributedLoad, Load, TipLoad
 from .material import Material
 
 
@@ -26,6 +28,13 @@ def stiffness(u, v, w):
     # Integrating by parts twice shifts two derivatives onto v and exposes
     # end shear and moment. In 1D, dd gives curvature and w carries EI from asm.
     return w.EI * ddot(dd(u), dd(v))
+
+
+@LinearForm
+def line_load(v, w):
+    # Work done by a load of w.q N/m through the virtual displacement v. Each
+    # element gets nodal forces and also moments from the slope shape functions.
+    return w.q * v
 
 
 def make_mesh(beam: Beam | TaperedBeam, n_elements: int) -> MeshLine1:
@@ -43,9 +52,9 @@ def make_basis(mesh: MeshLine1) -> Basis:
 
 
 def make_assembly(
-    mesh: MeshLine1, beam: Beam | TaperedBeam, material: Material, force_n: float
+    mesh: MeshLine1, beam: Beam | TaperedBeam, material: Material, load: Load
 ) -> tuple[csr_matrix, np.ndarray]:
-    """Assemble the unconstrained system for a tip force in newtons, positive downward."""
+    """Assemble the unconstrained system for a load, positive downward."""
     basis = make_basis(mesh)
     # EI varies along a tapered beam, so evaluate it at every quadrature point.
     x = basis.global_coordinates().value[0]
@@ -56,27 +65,28 @@ def make_assembly(
     # asm integrates (Bᵀ EI B)ᵢⱼ = EI Nᵢ″ Nⱼ″ and sums contributions at shared DOFs.
     K = asm(stiffness, basis, EI=EI)
 
-    # With q = 0, the tip force gives f[i] = F Nᵢ(L). Only the tip displacement
-    # DOF receives F. A load on the slope DOF would apply a moment.
     # K couples the nodes, so solving Ku = f after clamping the left end
     # gives displacements and rotations along the entire beam.
-    f = np.zeros(basis.N)
-    tip_node = np.argmax(mesh.p[0])
-    tip_displacement_dof = basis.nodal_dofs[0, tip_node]
-    f[tip_displacement_dof] = force_n
+    if isinstance(load, TipLoad):
+        # f[i] = F Nᵢ(L), so only the tip displacement DOF receives F. A load on
+        # the slope DOF would apply a moment.
+        f = np.zeros(basis.N)
+        tip_node = np.argmax(mesh.p[0])
+        f[basis.nodal_dofs[0, tip_node]] = load.force_n
+    elif isinstance(load, DistributedLoad):
+        f = asm(line_load, basis, q=load.force_n_per_m)
+    else:
+        raise TypeError(f"unsupported load: {load!r}")
     return K, f
 
 
 def solve_cantilever(
-    beam: Beam | TaperedBeam, material: Material, force_n: float, n_elements: int
+    beam: Beam | TaperedBeam, material: Material, load: Load, n_elements: int
 ) -> np.ndarray:
-    """Return the full Hermite vector of displacements (m) and slopes (rad).
-
-    The tip force is in newtons, positive downward.
-    """
+    """Return the full Hermite vector of displacements (m) and slopes (rad)."""
     mesh = make_mesh(beam, n_elements)
     basis = make_basis(mesh)
-    K, f = make_assembly(mesh, beam, material, force_n)
+    K, f = make_assembly(mesh, beam, material, load)
 
     wall_node = np.argmin(mesh.p[0])
     # The wall node's column holds two indices: displacement in row 0 and slope

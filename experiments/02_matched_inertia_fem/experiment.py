@@ -38,7 +38,7 @@ def main() -> None:
     fem_tips_mm = []
     relative_differences = []
     for name, beam in beams:
-        solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
+        solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
         analytical_tip = tip_deflection(beam, MATERIAL, LOAD)
         relative_differences.append(abs(solution[tip_dof] / analytical_tip - 1))
         fem_tip_mm = solution[tip_dof] * 1000

@@ -59,7 +59,7 @@ def scaled(section: CrossSection, factor: float) -> CrossSection:
 def results(beam: Beam | TaperedBeam) -> tuple[float, float, float, float]:
     """Return analytical tip, analytical peak stress, FEM tip and FEM peak stress."""
     x, stress = analytical.peak_bending_stress(beam, LOAD)
-    solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
+    solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
     fem_tip = solution[make_basis(make_mesh(beam, N_ELEMENTS)).nodal_dofs[0, -1]]
     return (
         analytical.tip_deflection(beam, MATERIAL, LOAD),

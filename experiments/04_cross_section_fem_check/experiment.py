@@ -51,7 +51,7 @@ SECTIONS = {
 def compare(beam: Beam) -> tuple[float, float, float]:
     """Return FEM tip deflection (m), FEM peak root stress (Pa), and the largest
     relative difference from the closed-form tip deflection and stresses."""
-    solution = solve_cantilever(beam, MATERIAL, FORCE_N, N_ELEMENTS)
+    solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
     basis = make_basis(make_mesh(beam, N_ELEMENTS))
     tip = solution[basis.nodal_dofs[0, -1]]
     differences = [abs(tip / analytical.tip_deflection(beam, MATERIAL, LOAD) - 1)]
