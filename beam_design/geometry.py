@@ -7,7 +7,9 @@ from math import pi
 from ._validation import require_positive
 
 
-class _Section:
+class CrossSection:
+    """Base for sections; subclasses define height, inertia and top_fiber_distance."""
+
     @property
     def bottom_fiber_distance(self) -> float:
         return self.height - self.top_fiber_distance
@@ -18,7 +20,7 @@ class _Section:
         return max(self.top_fiber_distance, -self.bottom_fiber_distance, key=abs)
 
 
-class _SymmetricSection(_Section):
+class _SymmetricSection(CrossSection):
     """Symmetric about the bending axis, so the neutral axis is at mid-height."""
 
     @property
@@ -139,7 +141,7 @@ class CChannel(_FlangedSection):
     """
 
 
-class _RectangleComposite(_Section, ABC):
+class _RectangleComposite(CrossSection, ABC):
     """Section made of non-overlapping rectangles."""
 
     @abstractmethod
@@ -243,19 +245,6 @@ class UChannel(_RectangleComposite):
         ]
 
 
-CrossSection = (
-    Rectangle
-    | Circle
-    | HollowCircle
-    | HollowRectangle
-    | IBeam
-    | CChannel
-    | TSection
-    | LSection
-    | UChannel
-)
-
-
 @dataclass(frozen=True)
 class Beam:
     length: float
@@ -263,5 +252,5 @@ class Beam:
 
     def __post_init__(self) -> None:
         require_positive("length", self.length)
-        if not isinstance(self.cross_section, _Section):
+        if not isinstance(self.cross_section, CrossSection):
             raise TypeError("cross_section must be a valid cross section")
