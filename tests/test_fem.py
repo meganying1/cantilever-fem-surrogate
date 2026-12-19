@@ -3,8 +3,9 @@ import unittest
 
 import numpy as np
 
+from beam_design import analytical
 from beam_design.analytical import tip_deflection
-from beam_design.fem import make_basis, make_mesh, solve_cantilever
+from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
 from beam_design.geometry import Beam, Rectangle
 from beam_design.material import Material
 
@@ -99,3 +100,31 @@ class CantileverTests(unittest.TestCase):
                 np.testing.assert_allclose(
                     solution[basis.nodal_dofs[0, -1]], expected_tip, rtol=1e-10, atol=0
                 )
+
+
+class BendingStressTests(unittest.TestCase):
+    def setUp(self):
+        self.beam = Beam(0.30, Rectangle(0.10, 0.010))
+        self.material = Material(70e9)
+        self.force_n = 10.0
+
+    def test_matches_closed_form_along_span(self):
+        # With 4 elements, these points hit the clamp, element midpoints,
+        # interior nodes, and the tip.
+        for n_elements in (1, 4):
+            solution = solve_cantilever(
+                self.beam, self.material, self.force_n, n_elements
+            )
+            for x in np.linspace(0, self.beam.length, 9):
+                with self.subTest(n_elements=n_elements, x=x):
+                    expected = analytical.bending_stress(self.beam, self.force_n, x)
+                    actual = bending_stress(
+                        self.beam, self.material, solution, n_elements, x
+                    )
+                    np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-6)
+
+    def test_position_outside_span(self):
+        solution = solve_cantilever(self.beam, self.material, self.force_n, 1)
+        for x in (-0.01, 0.31):
+            with self.subTest(x=x), self.assertRaisesRegex(ValueError, "x must be"):
+                bending_stress(self.beam, self.material, solution, 1, x)

@@ -14,7 +14,7 @@ from skfem import (
 )
 from skfem.helpers import dd, ddot
 
-from ._validation import require_positive_integer
+from ._validation import require_position, require_positive_integer
 from .geometry import Beam
 from .material import Material
 
@@ -85,3 +85,31 @@ def solve_cantilever(
     # solve computes the free values, then uses the indices and wall zeros
     # returned by condense to reconstruct the full nodal solution.
     return solve(*condensed)
+
+
+def bending_stress(
+    beam: Beam,
+    material: Material,
+    solution: np.ndarray,
+    n_elements: int,
+    x: float,
+) -> float:
+    """Return top-fiber bending stress in Pa at x, positive in tension.
+
+    The solution is the Hermite vector from solve_cantilever on n_elements.
+    """
+    require_position(x, beam.length)
+    basis = make_basis(make_mesh(beam, n_elements))
+
+    # Find the element containing x, map x to reference coordinates, and sum each
+    # shape function's u″.
+    element = basis.mesh.element_finder(mapping=basis.mapping)(np.array([x]))
+    reference_x = basis.mapping.invF(np.array([[[x]]]), tind=element)
+    curvature = 0.0
+    for i in range(basis.Nbfun):
+        shape = basis.elem.gbasis(basis.mapping, reference_x, i, tind=element)[0]
+        curvature += (
+            solution[basis.element_dofs[i, element[0]]] * shape.hess[0, 0, 0, 0]
+        )
+    # With displacement positive downward, positive u″ stretches the top fiber.
+    return float(material.youngs_modulus * curvature * beam.cross_section.height / 2)
