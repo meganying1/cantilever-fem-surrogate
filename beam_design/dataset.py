@@ -22,6 +22,7 @@ RANGES = {
     "force_n": (1.0, 100.0),
     "youngs_modulus_pa": (10e9, 200e9),
 }
+MIN_SLENDERNESS = 10  # length / height
 MAX_DEFLECTION_RATIO = 0.1  # tip deflection / length
 LABEL_COLUMNS = ["inertia_m4", "extreme_fiber_m", "tip_deflection_m", "root_stress_pa"]
 DEFAULT_SIZE = 1000
@@ -36,9 +37,12 @@ def sample_uniform_rectangles(n: int, seed: int = 0) -> pd.DataFrame:
     kept = 0
     while kept < n:
         batch = _sample_designs(rng, n - kept)
-        # Euler-Bernoulli assumes small deflections, so larger ones are not valid
-        # labels. Rejected designs are replaced with fresh samples.
-        batch = batch[batch.tip_deflection_m <= MAX_DEFLECTION_RATIO * batch.length_m]
+        # Euler-Bernoulli ignores shear deformation, which is only small for slender
+        # beams, and assumes small deflections. Designs outside those limits would get
+        # invalid labels, so they are replaced with fresh samples.
+        slender = batch.length_m >= MIN_SLENDERNESS * batch.height_m
+        small = batch.tip_deflection_m <= MAX_DEFLECTION_RATIO * batch.length_m
+        batch = batch[slender & small]
         batches.append(batch)
         kept += len(batch)
     return pd.concat(batches, ignore_index=True)

@@ -5,6 +5,7 @@ import pandas as pd
 
 from beam_design.dataset import (
     MAX_DEFLECTION_RATIO,
+    MIN_SLENDERNESS,
     RANGES,
     sample_uniform_rectangles,
 )
@@ -23,10 +24,11 @@ class DatasetTests(unittest.TestCase):
             with self.subTest(column=name):
                 self.assertTrue(self.data[name].between(low, high).all())
 
-    def test_large_deflections_are_resampled(self):
-        self.assertEqual(len(self.data), 200)
-        ratio = self.data.tip_deflection_m / self.data.length_m
-        self.assertTrue((ratio <= MAX_DEFLECTION_RATIO).all())
+    def test_invalid_designs_are_resampled(self):
+        d = self.data
+        self.assertEqual(len(d), 200)
+        self.assertTrue((d.length_m / d.height_m >= MIN_SLENDERNESS).all())
+        self.assertTrue((d.tip_deflection_m / d.length_m <= MAX_DEFLECTION_RATIO).all())
 
     def test_section_properties(self):
         d = self.data
