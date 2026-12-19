@@ -3,6 +3,9 @@
 Tapered-beam deflection and peak stress are found numerically with SciPy.
 """
 
+from scipy.integrate import quad
+from scipy.optimize import minimize_scalar
+
 from ._validation import require_position
 from .geometry import Beam, TaperedBeam
 from .material import Material
@@ -21,8 +24,6 @@ def deflection(
     if isinstance(beam, Beam):
         rigidity = material.youngs_modulus * beam.cross_section.inertia
         return force_n * x**2 * (3 * beam.length - x) / (6 * rigidity)
-
-    from scipy.integrate import quad
 
     # Integrating u″ = M/EI twice with zero displacement and slope at the wall gives
     # u(x) = ∫ (x - s) M(s) / EI(s) ds from 0 to x.
@@ -65,8 +66,6 @@ def peak_bending_stress(
 
     A uniform beam peaks at the wall, but a taper can move the peak along the span.
     """
-    from scipy.optimize import minimize_scalar
-
     step = beam.length / PEAK_SEARCH_SAMPLES
     samples = [i * step for i in range(PEAK_SEARCH_SAMPLES + 1)]
     best = max(samples, key=lambda x: abs(bending_stress(beam, force_n, x)))
