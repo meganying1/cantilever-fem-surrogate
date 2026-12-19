@@ -41,6 +41,18 @@ python -m experiments.02_matched_inertia_fem.experiment
 See the [experiment notes](experiments/02_matched_inertia_fem/README.md) for the prediction,
 results, and proposed surrogate comparison.
 
+## Uniform beam FEM experiment
+
+Repeat the uniform beam comparison with the finite element solver.
+
+```sh
+python -m pip install -e ".[experiments,solver]"
+python -m experiments.03_uniform_beam_fem.experiment
+```
+
+The [experiment notes](experiments/03_uniform_beam_fem/README.md) compare the
+FEM results with the closed-form values.
+
 ## Project structure
 
 - `beam_design/` contains the Python package.
