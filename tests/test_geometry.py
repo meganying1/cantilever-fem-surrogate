@@ -1,7 +1,14 @@
 import math
 import unittest
 
-from beam_design.geometry import Beam, Circle, HollowCircle, Rectangle
+from beam_design.geometry import (
+    Beam,
+    Circle,
+    HollowCircle,
+    HollowRectangle,
+    IBeam,
+    Rectangle,
+)
 
 
 class GeometryTests(unittest.TestCase):
@@ -55,3 +62,56 @@ class GeometryTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "diameter"),
             ):
                 HollowCircle(outer, inner)
+
+    def test_hollow_rectangle(self):
+        section = HollowRectangle(width=0.1, height=0.02, wall_thickness=0.002)
+        outer = Rectangle(width=0.1, height=0.02)
+        inner = Rectangle(width=0.096, height=0.016)
+        self.assertAlmostEqual(
+            section.inertia, outer.inertia - inner.inertia, delta=1e-17
+        )
+        self.assertIs(Beam(0.30, section).cross_section, section)
+
+    def test_invalid_hollow_rectangle_dimensions(self):
+        for width, height, wall in [
+            (0, 0.02, 0.002),
+            (0.1, math.nan, 0.002),
+            (0.1, 0.02, -0.002),
+            (0.1, 0.02, 0.01),
+            (0.004, 0.02, 0.002),
+        ]:
+            with (
+                self.subTest(width=width, height=height, wall=wall),
+                self.assertRaises(ValueError),
+            ):
+                HollowRectangle(width, height, wall)
+
+    def test_i_beam(self):
+        section = IBeam(
+            flange_width=0.1, height=0.02, flange_thickness=0.002, web_thickness=0.004
+        )
+        outer = Rectangle(width=0.1, height=0.02)
+        gaps = Rectangle(width=0.096, height=0.016)
+        self.assertAlmostEqual(
+            section.inertia, outer.inertia - gaps.inertia, delta=1e-17
+        )
+        self.assertIs(Beam(0.30, section).cross_section, section)
+
+    def test_invalid_i_beam_dimensions(self):
+        cases = [
+            ({"flange_width": 0}, "flange_width"),
+            ({"height": -1}, "height"),
+            ({"flange_thickness": math.nan}, "flange_thickness"),
+            ({"web_thickness": math.inf}, "web_thickness"),
+            ({"flange_thickness": 0.01}, "flange_thickness"),
+            ({"web_thickness": 0.1}, "web_thickness"),
+        ]
+        dimensions = {
+            "flange_width": 0.1,
+            "height": 0.02,
+            "flange_thickness": 0.002,
+            "web_thickness": 0.004,
+        }
+        for change, name in cases:
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, name):
+                IBeam(**(dimensions | change))

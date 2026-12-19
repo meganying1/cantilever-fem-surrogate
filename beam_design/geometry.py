@@ -56,7 +56,57 @@ class HollowCircle:
         return pi * (self.outer_diameter**4 - self.inner_diameter**4) / 64
 
 
-CrossSection = Rectangle | Circle | HollowCircle
+@dataclass(frozen=True)
+class HollowRectangle:
+    """Rectangular tube with a uniform wall thickness."""
+
+    width: float
+    height: float
+    wall_thickness: float
+
+    def __post_init__(self) -> None:
+        require_positive("width", self.width)
+        require_positive("height", self.height)
+        require_positive("wall_thickness", self.wall_thickness)
+        if 2 * self.wall_thickness >= min(self.width, self.height):
+            raise ValueError(
+                "wall_thickness must be less than half the width and height"
+            )
+
+    @property
+    def inertia(self) -> float:
+        inner_width = self.width - 2 * self.wall_thickness
+        inner_height = self.height - 2 * self.wall_thickness
+        return (self.width * self.height**3 - inner_width * inner_height**3) / 12
+
+
+@dataclass(frozen=True)
+class IBeam:
+    """Symmetric I-section bending about the axis parallel to the flanges."""
+
+    flange_width: float
+    height: float
+    flange_thickness: float
+    web_thickness: float
+
+    def __post_init__(self) -> None:
+        require_positive("flange_width", self.flange_width)
+        require_positive("height", self.height)
+        require_positive("flange_thickness", self.flange_thickness)
+        require_positive("web_thickness", self.web_thickness)
+        if 2 * self.flange_thickness >= self.height:
+            raise ValueError("flange_thickness must be less than half the height")
+        if self.web_thickness >= self.flange_width:
+            raise ValueError("web_thickness must be smaller than flange_width")
+
+    @property
+    def inertia(self) -> float:
+        web_height = self.height - 2 * self.flange_thickness
+        gap_width = self.flange_width - self.web_thickness
+        return (self.flange_width * self.height**3 - gap_width * web_height**3) / 12
+
+
+CrossSection = Rectangle | Circle | HollowCircle | HollowRectangle | IBeam
 
 
 @dataclass(frozen=True)
@@ -68,5 +118,6 @@ class Beam:
         require_positive("length", self.length)
         if not isinstance(self.cross_section, CrossSection):
             raise TypeError(
-                "cross_section must be a Rectangle, Circle, or HollowCircle"
+                "cross_section must be a Rectangle, Circle, HollowCircle, "
+                "HollowRectangle, or IBeam"
             )
