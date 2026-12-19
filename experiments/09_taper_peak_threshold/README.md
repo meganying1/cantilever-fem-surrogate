@@ -15,7 +15,8 @@ python -m experiments.09_taper_peak_threshold.experiment
 Each cantilever is 300 mm long with a 10 N tip load and E = 70 GPa. The root is a
 20 × 40 mm rectangle, and the width and height taper linearly to tip-to-root
 ratios `r_b` and `r_h`. The first sweep keeps the width fixed (`r_b = 1`). The
-second uses `r_b` = 0.8, 0.5 and 0.2. Each row sets `r_b + 2 r_h` to 2.10, 2.02,
+second uses `r_b` = 0.8, 0.5 and 0.2, and the third tapers both by the same
+ratio, `r_b = r_h = r`. Each row sets `r_b + 2 r_h` to 2.10, 2.02,
 2.00, 1.98 or 1.90, so the sweep crosses the predicted boundary from both sides
 and lands on it exactly. FEM uses 32 elements, and its peak is the largest of
 641 evenly spaced stress samples.
@@ -41,6 +42,9 @@ Writing `a = 1 - r_b`, `c = 1 - r_h` and `t = x / L`, so that
   `2 r_h < 1`. Halving the height quarters the section modulus, exactly
   cancelling the halved moment at the tip, so the height must fall faster than
   that.
+- **Why `r < 2/3` with equal ratios:** with `r_b = r_h = r` the condition becomes
+  `3 r < 2`. The whole section scales by r, so the section modulus falls as its
+  cube, the same as a solid circle, which has the same 2/3 threshold.
 - **No peak further out:** the sign of `d sigma / dt` is the sign of
   `Q(t) = 2 a c t² - c (1 + 3 a) t + (a + 2 c - 1)`. `Q(1) = -r_b r_h < 0` and Q
   is convex, so if `Q(0) <= 0` it stays negative and stress only falls. This
@@ -72,6 +76,11 @@ Writing `a = 1 - r_b`, `c = 1 - r_h` and `t = x / L`, so that
 | 0.2 | 0.90 | 2.00 | 0.146 | 0 | 0 | 0 | 1.0000 | 2.7e-05 |
 | 0.2 | 0.89 | 1.98 | 0.141 | 16.5 | 16.5 | 18.8 | 1.0006 | 2.1e-05 |
 | 0.2 | 0.85 | 1.90 | 0.123 | 65.6 | 65.6 | 65.6 | 1.0123 | 5.1e-05 |
+| 0.700 | 0.700 | 2.10 | 0.240 | 0 | 0 | 0 | 1.0000 | 5.1e-05 |
+| 0.673 | 0.673 | 2.02 | 0.206 | 0 | 0 | 0 | 1.0000 | 4.1e-05 |
+| 0.667 | 0.667 | 2.00 | 0.198 | 0 | 0 | 0 | 1.0000 | 3.8e-05 |
+| 0.660 | 0.660 | 1.98 | 0.190 | 8.8 | 8.8 | 9.4 | 1.0003 | 4.0e-05 |
+| 0.633 | 0.633 | 1.90 | 0.161 | 40.9 | 40.9 | 38.4 | 1.0073 | -7.6e-06 |
 
 - The peak leaves the root in exactly the rows with `r_b + 2 r_h < 2`, for both
   the analytical and the FEM results. On the boundary it stays at the root.
@@ -82,6 +91,8 @@ Writing `a = 1 - r_b`, `c = 1 - r_h` and `t = x / L`, so that
   keeps the peak at the root for `r_b = 0.2, r_h = 0.95` but moves it to 42 mm
   for `r_b = 0.5, r_h = 0.70`. Stress depends on `I / y`, and y depends only on
   height.
-- FEM peak locations can differ by up to 2 mm near the boundary. There the
+- With equal ratios, the peak stays at the root down to `r = 2/3` and leaves it
+  below.
+- FEM peak locations can differ by up to 2.5 mm near the boundary. There the
   stress curve is so flat that the FEM stress error of about 5e-5 is comparable
   to the rise in stress.

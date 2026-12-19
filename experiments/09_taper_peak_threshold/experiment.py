@@ -16,7 +16,9 @@ the section modulus b h**2 / 6 falls at relative rate a + 2 c, since h is
 squared. Stress rises off the root only if the section weakens faster than the
 moment drops: a + 2 c > 1, which rearranges to r_b + 2 r_h < 2. With the width
 fixed (r_b = 1) that is r_h < 0.5: halving the height quarters the section
-modulus, exactly cancelling the halved moment.
+modulus, exactly cancelling the halved moment. With equal ratios r_b = r_h = r,
+the whole section scales by r and the section modulus falls as its cube, so the
+condition 3 r < 2 becomes r < 2/3, the same threshold as a solid circle.
 
 The root slope alone doesn't rule out a peak further out, so the full argument:
 d ln(sigma) / dt = -1 / (1 - t) + a / (1 - a t) + 2 c / (1 - c t) has the sign of
@@ -50,9 +52,13 @@ FEM_SAMPLES = 640
 ROOT_TOLERANCE_M = 1e-4
 # Each row sets r_b + 2 r_h = 2 + offset, so negative offsets should leave the root.
 OFFSETS = (0.1, 0.02, 0.0, -0.02, -0.1)
+# Rows are (offset, r_b, r_h).
 PARTS = {
-    "Height only": (1.0,),
-    "Width and height": (0.8, 0.5, 0.2),
+    "Height only": [(d, 1.0, (1 + d) / 2) for d in OFFSETS],
+    "Width and height": [
+        (d, r_b, (2 + d - r_b) / 2) for r_b in (0.8, 0.5, 0.2) for d in OFFSETS
+    ],
+    "Equal ratios": [(d, (2 + d) / 3, (2 + d) / 3) for d in OFFSETS],
 }
 
 
@@ -80,41 +86,49 @@ def fem_peak(beam: TaperedBeam) -> tuple[float, float]:
 
 def main() -> None:
     mismatches = 0
-    for part, width_ratios in PARTS.items():
+    for part, cases in PARTS.items():
         rows = []
-        for r_b in width_ratios:
-            for offset in OFFSETS:
-                r_h = (2 + offset - r_b) / 2
-                tip = Rectangle(r_b * ROOT.width, r_h * ROOT.height)
-                beam = TaperedBeam(LENGTH_M, ROOT, tip)
-                peak_x, peak = analytical.peak_bending_stress(beam, FORCE_N)
-                fem_x, fem_stress = fem_peak(beam)
-                root = analytical.bending_stress(beam, FORCE_N, 0)
-                expected = offset < 0
-                leaves = peak_x > ROOT_TOLERANCE_M
-                fem_leaves = fem_x > ROOT_TOLERANCE_M
-                mismatches += (leaves != expected) + (fem_leaves != expected)
-                rows.append(
-                    {
-                        "r_b": r_b,
-                        "r_h": r_h,
-                        "r_b + 2 r_h": r_b + 2 * r_h,
-                        "I tip / root": tip.inertia / ROOT.inertia,
-                        "Predicted x (mm)": predicted_peak_t(r_b, r_h) * LENGTH_M * 1e3,
-                        "Peak x (mm)": peak_x * 1e3,
-                        "FEM peak x (mm)": fem_x * 1e3,
-                        "Peak / root": peak / root,
-                        "FEM vs analytical": fem_stress / peak - 1,
-                        "Leaves root": "yes" if leaves else "no",
-                    }
-                )
+        for offset, r_b, r_h in cases:
+            tip = Rectangle(r_b * ROOT.width, r_h * ROOT.height)
+            beam = TaperedBeam(LENGTH_M, ROOT, tip)
+            peak_x, peak = analytical.peak_bending_stress(beam, FORCE_N)
+            fem_x, fem_stress = fem_peak(beam)
+            root = analytical.bending_stress(beam, FORCE_N, 0)
+            expected = offset < 0
+            leaves = peak_x > ROOT_TOLERANCE_M
+            fem_leaves = fem_x > ROOT_TOLERANCE_M
+            mismatches += (leaves != expected) + (fem_leaves != expected)
+            rows.append(
+                {
+                    "r_b": r_b,
+                    "r_h": r_h,
+                    "r_b + 2 r_h": r_b + 2 * r_h,
+                    "I tip / root": tip.inertia / ROOT.inertia,
+                    "Predicted x (mm)": predicted_peak_t(r_b, r_h) * LENGTH_M * 1e3,
+                    "Peak x (mm)": peak_x * 1e3,
+                    "FEM peak x (mm)": fem_x * 1e3,
+                    "Peak / root": peak / root,
+                    "FEM vs analytical": fem_stress / peak - 1,
+                    "Leaves root": "yes" if leaves else "no",
+                }
+            )
         print(part)
         print(
             tabulate(
                 rows,
                 headers="keys",
                 tablefmt="rounded_outline",
-                floatfmt=("g", ".2f", ".2f", ".3f", ".1f", ".1f", ".1f", ".4f", ".1e"),
+                floatfmt=(
+                    ".3f",
+                    ".3f",
+                    ".2f",
+                    ".3f",
+                    ".1f",
+                    ".1f",
+                    ".1f",
+                    ".4f",
+                    ".1e",
+                ),
             )
         )
     print(f"Rows where analytical or FEM disagree with r_b + 2 r_h < 2: {mismatches}")
