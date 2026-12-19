@@ -32,6 +32,7 @@ python -m experiments.<folder>.experiment
 | [`03_uniform_beam_fem`](experiments/03_uniform_beam_fem/README.md) | Does FEM reproduce the closed-form results of experiment 01? |
 | [`04_cross_section_fem_check`](experiments/04_cross_section_fem_check/README.md) | Does FEM match the closed form for every cross-section type? |
 | [`05_equal_area_sections`](experiments/05_equal_area_sections/README.md) | Which section shape is stiffest and strongest for the same area? |
+| [`06_tapered_beam`](experiments/06_tapered_beam/README.md) | How does tapering change deflection and where stress peaks? |
 
 Each folder's README covers the method, prediction and results.
 
