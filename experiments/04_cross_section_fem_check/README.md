@@ -41,5 +41,16 @@ section.
 
 `c` is measured down from the top. Every section agrees to within `4.7e-14`,
 consistent with floating-point rounding. The T-section's peak stress is
-compressive because its bottom fiber is farthest from the neutral axis. The
-C-channel and L-section results assume no twist or sideways bending.
+compressive because its bottom fiber is farthest from the neutral axis.
+
+## Limitations
+
+This agreement only checks the FEM discretization. Both methods use the same 1D
+Euler–Bernoulli model, so neither captures:
+
+- twisting or sideways bending of the C-channel and L-section under a vertical
+  load, which needs bracing or a load through the shear center,
+- local buckling of thin flanges and walls, or
+- shear deformation, which matters for short, deep beams.
+
+Shell or 3D FEM would be needed to see these effects.

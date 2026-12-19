@@ -31,6 +31,7 @@ python -m experiments.<folder>.experiment
 | [`02_matched_inertia_fem`](experiments/02_matched_inertia_fem/README.md) | Do rectangular and circular sections with the same I deflect the same? |
 | [`03_uniform_beam_fem`](experiments/03_uniform_beam_fem/README.md) | Does FEM reproduce the closed-form results of experiment 01? |
 | [`04_cross_section_fem_check`](experiments/04_cross_section_fem_check/README.md) | Does FEM match the closed form for every cross-section type? |
+| [`05_equal_area_sections`](experiments/05_equal_area_sections/README.md) | Which section shape is stiffest and strongest for the same area? |
 
 Each folder's README covers the method, prediction and results.
 
