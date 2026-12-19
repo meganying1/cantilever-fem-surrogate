@@ -15,7 +15,7 @@ matching outer diameter is `d_outer = d / (1 - r**4) ** 0.25`. Use the
 unrounded diameters in the solve. Compare a one-element cubic Hermite FEM
 solution with the closed-form result for each uniform beam.
 
-Follow the [setup instructions](../../README.md#matched-cross-section-experiment)
+Follow the [setup instructions](../../README.md#experiments)
 and run this command from the project root.
 
 ```sh

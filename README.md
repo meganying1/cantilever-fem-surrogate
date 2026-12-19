@@ -15,43 +15,24 @@ source .venv/bin/activate
 
 Optional dependencies are listed in [pyproject.toml](pyproject.toml). Install them with `python -m pip install -e ".[solver,learning]"` as needed.
 
-## Uniform beam experiment
+## Experiments
 
-From the project root, install the experiment dependencies and run the comparison.
-
-```sh
-python -m pip install -e ".[experiments]"
-python -m experiments.01_uniform_beam_analytical.experiment
-```
-
-The
-[experiment notes](experiments/01_uniform_beam_analytical/README.md) compare three rectangular
-cantilevers under the same tip load.
-
-## Matched cross-section experiment
-
-Compare tip deflection for rectangular, solid circular, and hollow circular
-cantilevers with the same second moment of area, span, material, and tip force.
+Install the experiment and solver dependencies once, then run any experiment
+from the project root as a module.
 
 ```sh
 python -m pip install -e ".[experiments,solver]"
-python -m experiments.02_matched_inertia_fem.experiment
+python -m experiments.<folder>.experiment
 ```
 
-See the [experiment notes](experiments/02_matched_inertia_fem/README.md) for the prediction,
-results, and proposed surrogate comparison.
+| Folder | Question |
+| --- | --- |
+| [`01_uniform_beam_analytical`](experiments/01_uniform_beam_analytical/README.md) | Can a longer rectangular cantilever match a shorter one's tip deflection? |
+| [`02_matched_inertia_fem`](experiments/02_matched_inertia_fem/README.md) | Do rectangular and circular sections with the same I deflect the same? |
+| [`03_uniform_beam_fem`](experiments/03_uniform_beam_fem/README.md) | Does FEM reproduce the closed-form results of experiment 01? |
+| [`04_cross_section_fem_check`](experiments/04_cross_section_fem_check/README.md) | Does FEM match the closed form for every cross-section type? |
 
-## Uniform beam FEM experiment
-
-Repeat the uniform beam comparison with the finite element solver.
-
-```sh
-python -m pip install -e ".[experiments,solver]"
-python -m experiments.03_uniform_beam_fem.experiment
-```
-
-The [experiment notes](experiments/03_uniform_beam_fem/README.md) compare the
-FEM results with the closed-form values.
+Each folder's README covers the method, prediction and results.
 
 ## Project structure
 

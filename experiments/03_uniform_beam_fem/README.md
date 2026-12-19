@@ -5,7 +5,7 @@ root stress from the [uniform beam experiment](../01_uniform_beam_analytical/REA
 
 ## Method
 
-Follow the [setup instructions](../../README.md#uniform-beam-fem-experiment)
+Follow the [setup instructions](../../README.md#experiments)
 and run this command from the project root.
 
 ```sh
