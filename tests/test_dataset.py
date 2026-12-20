@@ -9,6 +9,7 @@ from beam_design.dataset import (
     RANGES,
     features_and_targets,
     sample_uniform_rectangles,
+    split_dataset,
 )
 
 
@@ -19,6 +20,13 @@ class DatasetTests(unittest.TestCase):
     def test_same_seed_gives_same_rows(self):
         pd.testing.assert_frame_equal(self.data, sample_uniform_rectangles(200, seed=1))
         self.assertFalse(self.data.equals(sample_uniform_rectangles(200, seed=2)))
+
+    def test_split_preserves_every_row_once(self):
+        splits = split_dataset(self.data)
+        self.assertEqual([len(part) for part in splits], [140, 40, 20])
+        pd.testing.assert_frame_equal(pd.concat(splits).sort_index(), self.data)
+        for part, repeat in zip(splits, split_dataset(self.data), strict=True):
+            pd.testing.assert_frame_equal(part, repeat)
 
     def test_samples_stay_in_range(self):
         for name, (low, high) in RANGES.items():

@@ -1,6 +1,6 @@
 """Uniform rectangular cantilevers under a tip load, labeled analytically.
 
-Run ``python -m beam_design.dataset`` from the repository root to regenerate the CSV.
+Run ``python -m beam_design.dataset`` to regenerate the full CSV and its splits.
 """
 
 from pathlib import Path
@@ -40,6 +40,20 @@ DEFAULT_PATH = Path("data") / "uniform_rectangles_tip_load.csv"
 def features_and_targets(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Select inputs (L, I, c, F, E) and targets (tip deflection, peak stress magnitude)."""
     return data[FEATURE_COLUMNS], data[TARGET_COLUMNS]
+
+
+def split_dataset(
+    data: pd.DataFrame, seed: int = 42
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Shuffle whole rows and return training (70%), validation (20%) and test (10%)."""
+    shuffled = data.sample(frac=1, random_state=seed)
+    train_end = round(0.7 * len(data))
+    validation_end = round(0.9 * len(data))
+    return (
+        shuffled.iloc[:train_end],
+        shuffled.iloc[train_end:validation_end],
+        shuffled.iloc[validation_end:],
+    )
 
 
 def sample_uniform_rectangles(n: int, seed: int = 0) -> pd.DataFrame:
@@ -96,7 +110,12 @@ def _label(
 
 def main() -> None:
     DEFAULT_PATH.parent.mkdir(exist_ok=True)
-    sample_uniform_rectangles(DEFAULT_SIZE).to_csv(DEFAULT_PATH, index=False)
+    data = sample_uniform_rectangles(DEFAULT_SIZE)
+    data.to_csv(DEFAULT_PATH, index=False)
+    names = ("train", "validation", "test")
+    for name, split in zip(names, split_dataset(data), strict=True):
+        path = DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_{name}")
+        split.to_csv(path, index=False)
 
 
 if __name__ == "__main__":
