@@ -25,7 +25,7 @@ RANGES = {
 MIN_SLENDERNESS = 10  # length / height
 MAX_DEFLECTION_RATIO = 0.1  # tip deflection / length
 TARGET_COLUMNS = ["tip_deflection_m", "peak_stress_pa"]
-LABEL_COLUMNS = ["inertia_m4", "extreme_fiber_m", *TARGET_COLUMNS]
+DERIVED_COLUMNS = ["inertia_m4", "extreme_fiber_m", *TARGET_COLUMNS]
 FEATURE_COLUMNS = [
     "length_m",
     "inertia_m4",
@@ -76,7 +76,7 @@ def _sample_designs(rng: np.random.Generator, n: int) -> pd.DataFrame:
         )
         for row in designs.itertuples(index=False)
     ]
-    return pd.concat([designs, pd.DataFrame(labels, columns=LABEL_COLUMNS)], axis=1)
+    return pd.concat([designs, pd.DataFrame(labels, columns=DERIVED_COLUMNS)], axis=1)
 
 
 def _label(
