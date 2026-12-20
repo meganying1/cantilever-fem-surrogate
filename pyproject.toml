@@ -18,7 +18,7 @@ solver = ["numpy","scipy","scikit-fem","matplotlib"]
 learning = ["numpy","pandas","scikit-learn","torch"]
 
 [tool.setuptools]
-packages = ["beam_design"]
+packages = ["beam_design", "beam_design.ml"]
 
 [tool.ruff.lint]
 extend-select = [

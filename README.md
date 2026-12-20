@@ -38,12 +38,14 @@ python -m experiments.<folder>.experiment
 | [`09_taper_peak_threshold`](experiments/09_taper_peak_threshold/README.md) | At what taper ratios does peak stress leave the root? |
 | [`10_distributed_load`](experiments/10_distributed_load/README.md) | How do moment, stress and deflection change under a distributed load? |
 | [`11_distributed_load_fem_error`](experiments/11_distributed_load_fem_error/README.md) | Where and how fast does FEM stress converge under a distributed load? |
+| [`12_log_linear_regression`](experiments/12_log_linear_regression/README.md) | Can regression recover the beam equations from the training data? |
 
 Each folder's README covers the method, prediction and results.
 
 ## Project structure
 
 - `beam_design/` contains the Python package.
+- `beam_design/ml/` contains log-linear regression and per-target error metrics.
 - `tests/` is for unit tests.
 - `experiments/` and `notebooks/` are for experiments and exploratory analysis.
 - `docs/` and `figures/` are for methods and results.
