@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from ._validation import require_positive_integer
-from .analytical import bending_stress, tip_deflection
+from .analytical import peak_bending_stress, tip_deflection
 from .geometry import Beam, Rectangle
 from .loads import TipLoad
 from .material import Material
@@ -24,13 +24,26 @@ RANGES = {
 }
 MIN_SLENDERNESS = 10  # length / height
 MAX_DEFLECTION_RATIO = 0.1  # tip deflection / length
-LABEL_COLUMNS = ["inertia_m4", "extreme_fiber_m", "tip_deflection_m", "root_stress_pa"]
+TARGET_COLUMNS = ["tip_deflection_m", "peak_stress_pa"]
+LABEL_COLUMNS = ["inertia_m4", "extreme_fiber_m", *TARGET_COLUMNS]
+FEATURE_COLUMNS = [
+    "length_m",
+    "inertia_m4",
+    "extreme_fiber_m",
+    "force_n",
+    "youngs_modulus_pa",
+]
 DEFAULT_SIZE = 1000
 DEFAULT_PATH = Path("data") / "uniform_rectangles_tip_load.csv"
 
 
+def features_and_targets(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Select inputs (L, I, c, F, E) and targets (tip deflection, peak stress magnitude)."""
+    return data[FEATURE_COLUMNS], data[TARGET_COLUMNS]
+
+
 def sample_uniform_rectangles(n: int, seed: int = 0) -> pd.DataFrame:
-    """Return n sampled designs with their I, c, tip deflection and root stress."""
+    """Return n sampled designs with I, c, tip deflection and peak stress magnitude."""
     require_positive_integer("n", n)
     rng = np.random.default_rng(seed)
     batches = []
@@ -72,11 +85,12 @@ def _label(
     section = Rectangle(width=width, height=height)
     beam = Beam(length=length, cross_section=section)
     load = TipLoad(force)
+    _, peak_stress = peak_bending_stress(beam, load)
     return (
         section.inertia,
         section.extreme_fiber_offset,
         tip_deflection(beam, Material(youngs_modulus=modulus), load),
-        bending_stress(beam, load, 0),
+        abs(peak_stress),
     )
 
 

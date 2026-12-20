@@ -64,7 +64,8 @@ def peak_bending_stress(beam: Beam | TaperedBeam, load: Load) -> tuple[float, fl
     A uniform beam peaks at the wall, but a taper can move the peak along the span.
     """
     step = beam.length / PEAK_SEARCH_SAMPLES
-    samples = [i * step for i in range(PEAK_SEARCH_SAMPLES + 1)]
+    samples = [i * step for i in range(PEAK_SEARCH_SAMPLES)]
+    samples.append(beam.length)  # Multiplying step by the count can overshoot the tip.
     best = max(samples, key=lambda x: abs(bending_stress(beam, load, x)))
 
     # Sampling brackets the peak; refine it between the neighboring samples.

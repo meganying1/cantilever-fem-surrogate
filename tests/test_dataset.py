@@ -7,6 +7,7 @@ from beam_design.dataset import (
     MAX_DEFLECTION_RATIO,
     MIN_SLENDERNESS,
     RANGES,
+    features_and_targets,
     sample_uniform_rectangles,
 )
 
@@ -36,14 +37,15 @@ class DatasetTests(unittest.TestCase):
         np.testing.assert_allclose(d.extreme_fiber_m, d.height_m / 2)
 
     def test_labels_match_closed_forms(self):
-        d = self.data
-        stiffness = 3 * d.youngs_modulus_pa * d.inertia_m4
+        inputs, targets = features_and_targets(self.data)
+        self.assertEqual(list(targets), ["tip_deflection_m", "peak_stress_pa"])
+        length, inertia, offset, force, modulus = inputs.to_numpy().T
+        tip, stress = targets.to_numpy().T
         np.testing.assert_allclose(
-            d.tip_deflection_m, d.force_n * d.length_m**3 / stiffness, rtol=1e-10
+            tip, force * length**3 / (3 * modulus * inertia), rtol=1e-10
         )
-        np.testing.assert_allclose(
-            d.root_stress_pa, d.force_n * d.length_m * d.extreme_fiber_m / d.inertia_m4
-        )
+        # For a uniform cantilever under a tip load, the peak is at the wall.
+        np.testing.assert_allclose(stress, np.abs(force * length * offset / inertia))
 
 
 if __name__ == "__main__":
