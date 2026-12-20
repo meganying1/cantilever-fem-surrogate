@@ -4,6 +4,7 @@ Moment comes from statics. Deflection integrates M / EI and peak stress is
 searched along the span, both numerically with SciPy.
 """
 
+import numpy as np
 from scipy.integrate import quad
 from scipy.optimize import minimize_scalar
 
@@ -63,10 +64,8 @@ def peak_bending_stress(beam: Beam | TaperedBeam, load: Load) -> tuple[float, fl
 
     A uniform beam peaks at the wall, but a taper can move the peak along the span.
     """
-    step = beam.length / PEAK_SEARCH_SAMPLES
-    samples = [i * step for i in range(PEAK_SEARCH_SAMPLES)]
-    samples.append(beam.length)  # Multiplying step by the count can overshoot the tip.
-    best = max(samples, key=lambda x: abs(bending_stress(beam, load, x)))
+    samples, step = np.linspace(0, beam.length, PEAK_SEARCH_SAMPLES + 1, retstep=True)
+    best = max(samples.tolist(), key=lambda x: abs(bending_stress(beam, load, x)))
 
     # Sampling brackets the peak; refine it between the neighboring samples.
     refined = minimize_scalar(
