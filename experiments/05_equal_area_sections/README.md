@@ -1,7 +1,7 @@
 # Equal-area cross sections
 
-With the same amount of material, which section shape gives the stiffest and
-strongest cantilever?
+With the same amount of material, which sections minimize tip deflection
+and which minimize peak bending stress?
 
 ## Method
 
@@ -12,22 +12,26 @@ command from the project root.
 python -m experiments.05_equal_area_sections.experiment
 ```
 
-Each cantilever is 300 mm long with a 10 N tip load and E = 70 GPa. Every
-section has a 480 mm² area, a 40 mm height and 4 mm walls, and its width is
-solved from the area. A solid circle can't match both area and height, so it
-uses a 24.7 mm diameter. Results use the analytical solver, which
+Each cantilever is 300 mm long with a downward 10 N tip load and E = 70 GPa.
+All sections have an area of 480 mm². The noncircular sections are 40 mm
+high, with 4 mm walls, webs or flanges where applicable. Their widths follow
+from the area constraint. The hollow circle has a 40 mm outer diameter and
+a calculated wall thickness of 4.28 mm. The solid circle has a diameter of
+24.72 mm. Results use the analytical solver, which
 [experiment 04](../04_cross_section_fem_check/README.md) checks against FEM.
 
 ## Prediction
 
-Bending stiffness grows with the square of a fiber's distance from the neutral
-axis, so sections that put material far from it, such as the I-beam, should
-deflect least. Peak stress also depends on c, so sections with an off-center
-neutral axis should rank worse for strength than for stiffness.
+I expect moving material farther from the neutral axis to increase the
+second moment of area $I$ and reduce tip deflection. Sections like the
+I-beam should deflect least. Peak stress could increase or decrease because
+redistributing material can also change the distance $c$ from the neutral
+axis to the farthest top or bottom fiber.
 
 ## Results
 
-Sorted by tip deflection:
+The table is sorted by tip deflection. Positive stress indicates tension
+and negative stress indicates compression.
 
 | Section | Width (mm) | I (cm⁴) | Tip (µm) | Peak root stress (MPa) | Tip vs rectangle | \|Stress\| vs rectangle |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -50,11 +54,34 @@ Sorted by tip deflection:
 - The T and L are made of the same rectangles mirrored top to bottom, so I and
   the stress magnitude match. The T peaks in compression at the bottom of the
   web, and the L in tension at the top of its leg.
-- The solid circle is worst on both counts because it is also the shortest.
+- The solid circle has the smallest section depth and the lowest $I$.
+  It has the largest deflection and peak stress magnitude in this comparison.
+
+![Deflection and peak stress ratios differ for the U-channel, L-section, T-section and solid circle](../../figures/05_equal_area_sections/cross_section_comparison.png)
+
+Both panels use the same scale. A ratio below 1 means less deflection or
+lower peak stress magnitude than the solid rectangle. The dashed orange
+lines mark the neutral axes.
+
+**Shaded rows show where the two ratios differ.** For a uniform cantilever
+with a tip load, deflection varies with $1/I$ and peak stress magnitude
+varies with $c/I$ when load, span and modulus are fixed. Dividing each
+response by its value for the rectangle gives
+
+$$
+R_{\sigma} = R_{\delta} \frac{c}{c_{\mathrm{rect}}}, \qquad c_{\mathrm{rect}} = 20\ \mathrm{mm}.
+$$
+
+The ratios match when $c$ is 20 mm. The U, L and T sections have a larger
+$c$, so their stress ratios exceed their deflection ratios. The solid
+circle shows the reverse. Its neutral axis is centered, but its smaller
+diameter puts the outer fiber only 12.36 mm from that axis.
+
+Regenerate from the repository root with `python -m experiments.05_equal_area_sections.plot`.
 
 ## Limitations
 
-These results use a 1D Euler–Bernoulli model. The C-channel and L-section would
-twist or bend sideways under a vertical load unless braced, so their real
-deflection and stress would be higher. The model also ignores local buckling of
-thin walls and shear deformation.
+These results use a 1D Euler–Bernoulli model. Depending on the load position
+and bracing, the C-channel or L-section may also twist or bend sideways.
+The model omits those effects, shear deformation and local buckling. Peak
+elastic bending stress alone cannot establish the failure load.
