@@ -14,8 +14,9 @@ python -m experiments.11_distributed_load_fem_error.experiment
 
 Use the beam from [experiment 10](../10_distributed_load/README.md): 300 mm
 long, 20 × 40 mm rectangle, E = 70 GPa, carrying w = 33.3 N/m (10 N in total).
-With 4 elements, compare FEM and analytical stress at each element's start
-node, midpoint and two Gauss points. Then refine from 2 to 64 elements and
+With 4 equal elements, compare signed top-fiber stress (positive in tension)
+at each element's start node, midpoint and two Gauss points. The figure also
+shows the end node. Then refine from 2 to 64 elements and
 track the wall stress error, alongside the same error under a 10 N tip load.
 
 ## Prediction
@@ -31,7 +32,9 @@ a line can't fit is
 
 M_exact − M_FEM = (w / 2) (s² − h s + h² / 6).
 
-Dividing the stress error by w h² / 12 · y / I gives −6 ξ² + 6 ξ − 1:
+Define signed stress error as FEM minus analytical stress. Dividing it by
+the predicted nodal error magnitude `(w h² / 12) · y / I` gives the
+dimensionless prediction `−6 ξ² + 6 ξ − 1`.
 
 | Point in element | ξ | Normalized error |
 | --- | ---: | ---: |
@@ -39,19 +42,80 @@ Dividing the stress error by w h² / 12 · y / I gives −6 ξ² + 6 ξ − 1:
 | Gauss points | 1/2 ∓ 1/(2√3) | 0 |
 | Midpoint | 1/2 | +0.5 |
 
-Because w is constant, the error is the same in every element. It scales as h²,
-so it should fall 4× each time the element count doubles. Nodal deflections
-stay exact ([experiment 10](../10_distributed_load/README.md)), so only stress
-is affected.
+With constant load intensity, uniform cross section and equal element
+lengths, I expect this pattern to repeat in every element. The nodal
+stress error scales as h², so it should fall 4× each time the element
+count doubles. I expect nodal deflections to remain exact, as in
+[experiment 10](../10_distributed_load/README.md).
 
 ## Results
 
-With 4 elements the scale w h² / 12 · y / I is 2.93 kPa, and every element
-gives the predicted pattern:
+### Stress within each element
 
-| Element | Node | Gauss 1 | Midpoint | Gauss 2 |
-| --- | ---: | ---: | ---: | ---: |
-| 1–4 | −1.0000 | 0.0000 | 0.5000 | 0.0000 |
+![Top-fiber stress in element 4 and the identical signed error pattern in all four elements. FEM stress is low near the nodes, high near the midpoint and agrees with theory at both Gauss points.](../../figures/11_distributed_load_fem_error/element_stress_error.png)
+
+The upper panel shows element 4, the last 75 mm of the beam, from 225 mm to the free
+tip at 300 mm. Here the gap between the linear FEM stress and the quadratic
+analytical stress is especially visible. Purple shading marks where FEM
+predicts a lower signed stress and green marks where it predicts a higher one.
+
+The lower panel shows the signed error in kPa for elements 1 through 4
+at the same local positions ξ. The blue curve is the
+prediction above multiplied by the nodal error magnitude of 2.930 kPa.
+At each sampled position the four FEM results coincide to plotting
+precision, so each orange ring represents all four elements.
+
+| Position | Normalized error | Signed error (kPa) |
+| --- | ---: | ---: |
+| Either node | −1.0000 | −2.930 |
+| Either Gauss point | 0.0000 | 0.000 |
+| Midpoint | +0.5000 | +1.465 |
+
+The free tip has zero bending moment, so its analytical stress is zero.
+FEM gives −2.930 kPa there. The cubic Hermite element represents displacement
+and slope at its nodes, but recovers stress from the second derivative of
+its cubic displacement. The resulting straight line crosses below zero
+near the tip. The apparent compression is a numerical error. Exact nodal
+displacements can coexist with inaccurate curvature.
+
+For this uniform beam, stress agrees with the analytical solution at both
+Gauss points to numerical precision. Those points lie inside each element.
+Their stresses cannot directly replace the clamp stress at the start of the
+first element. Refining the mesh reduces the clamp error.
+
+### Clamp stress under mesh refinement
+
+![Clamp stress errors on separate logarithmic scales. Distributed-load results follow the inverse-square prediction. Tip-load errors remain below 2 × 10⁻¹⁰.](../../figures/11_distributed_load_fem_error/mesh_convergence.png)
+
+Both panels use logarithmic axes. Each step to the right doubles the element
+count. **The vertical scales differ** so the convergence trend and the much
+smaller roundoff errors are both visible. Compare the tick values when
+judging error magnitudes across panels. Each error is the absolute difference
+between FEM and analytical clamp stress divided by the analytical clamp
+stress for that load. The reference stresses are
+281.25 kPa for the distributed load and 562.5 kPa for the tip load.
+
+**Distributed load.** Dividing the nodal error magnitude by the analytical
+clamp stress cancels the load intensity and section properties. With
+`h = L/N`, the predicted relative error is
+`(w h² y / (12 I)) / (w L² y / (2 I)) = 1 / (6 N²)`.
+The blue FEM circles lie on this theoretical line to plotting precision.
+Doubling the element count reduces the error by a factor of four, consistent
+with second-order convergence. The signed errors below show that FEM
+underestimates the clamp stress. The shortfall falls from 4.17% at two
+elements to 0.065% at 16 elements.
+
+**Tip load.** The exact displacement is cubic for this uniform beam. The
+Hermite element can represent that solution exactly in exact arithmetic.
+The orange squares show numerical roundoff. For all six meshes, the absolute
+relative error stays below 2 × 10⁻¹⁰. The fluctuations, including the dip
+from 16 to 32 elements, do not establish a convergence rate. At 64 elements the absolute relative
+errors are 4.07 × 10⁻⁵ for the distributed load and 1.91 × 10⁻¹⁰ for the
+tip load.
+
+The table retains the signs of the errors. “Error / prediction” divides the
+signed distributed-load error by the predicted positive magnitude, so
+agreement gives −1. The last column uses Pa for the much smaller tip-load errors.
 
 | Elements | Wall error (kPa) | Error / prediction | Relative to wall stress | Drop per doubling | Tip-load wall error (Pa) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -62,15 +126,4 @@ gives the predicted pattern:
 | 32 | −0.0458 | −1.000000 | −1.6e-4 | 4.000 | −7.0e-7 |
 | 64 | −0.0114 | −1.000004 | −4.1e-5 | 4.000 | −1.1e-4 |
 
-- The error matches −6 ξ² + 6 ξ − 1 at every sampled point, so FEM
-  underestimates stress at the nodes, overestimates it at midpoints, and is
-  exact at the Gauss points.
-- The wall error falls exactly 4× per doubling. FEM underestimates the wall
-  stress by 4% with 2 elements and 0.07% with 16.
-- Tip-load stress has no discretization error. Its rounding error grows with
-  the element count but stays below 2e-10 of the 562.5 kPa wall stress; that
-  rounding also shows as the 4e-6 in the 64-element error / prediction column.
-- Nodes are where stress is usually reported, and at the wall that is also
-  where it peaks. A coarse mesh under a distributed load therefore reads the
-  peak stress slightly low; sampling at Gauss points or refining the mesh fixes
-  it.
+Regenerate from the repository root with `python -m experiments.11_distributed_load_fem_error.plot`.
