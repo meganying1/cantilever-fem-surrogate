@@ -109,6 +109,19 @@ def _label(
 
 
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--sections",
+        action="store_true",
+        help="Generate the nine-section dataset only.",
+    )
+    if parser.parse_args().sections:
+        from .section_dataset import generate
+
+        generate()
+        return
     DEFAULT_PATH.parent.mkdir(exist_ok=True)
     data = sample_uniform_rectangles(DEFAULT_SIZE)
     data.to_csv(DEFAULT_PATH, index=False)
