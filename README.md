@@ -39,6 +39,7 @@ python -m experiments.<folder>.experiment
 | [`10_distributed_load`](experiments/10_distributed_load/README.md) | How do moment, stress and deflection change under a distributed load? |
 | [`11_distributed_load_fem_error`](experiments/11_distributed_load_fem_error/README.md) | Where and how fast does FEM stress converge under a distributed load? |
 | [`12_log_linear_regression`](experiments/12_log_linear_regression/README.md) | Can regression recover the beam equations from the training data? |
+| [`13_raw_linear_regression`](experiments/13_raw_linear_regression/README.md) | How much do log transforms improve the linear baseline? |
 
 Each folder's README covers the method, prediction and results.
 
