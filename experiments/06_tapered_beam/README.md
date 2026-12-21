@@ -35,6 +35,16 @@ should converge to the integrated result rather than match it exactly.
 
 ## Results
 
+### How taper changes deflection and stress
+
+![Deflection and bending stress along four equal-volume cantilevers. Only the beam with r = 0.25 reaches peak stress away from the clamp.](../../figures/06_tapered_beam/beam_profiles.png)
+
+Each color represents the same tip-to-root height ratio $r$ in both panels.
+As $r$ decreases from 1 to 0.25, the root gets taller and the tip gets
+thinner. Across these four designs, both tip deflection and peak stress
+decrease. The upper panel labels each tip deflection in µm. The dots in
+the lower panel mark where each beam reaches its largest stress magnitude.
+
 | Tip/root height | Root h (mm) | Tip h (mm) | Tip (µm) | Wall stress (MPa) | Peak stress (MPa) | Peak x (mm) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1.00 (uniform) | 25.0 | 25.0 | 49.37 | 1.440 | 1.440 | 0 |
@@ -50,16 +60,72 @@ should converge to the integrated result rather than match it exactly.
 - FEM with 16 elements matches the integrated tip deflections to the two decimal
   places shown.
 
-| Elements | Tip relative error | Peak stress relative error |
-| ---: | ---: | ---: |
-| 1 | 8.6e-03 | 8.3e-02 |
-| 4 | 2.0e-03 | 2.8e-04 |
-| 16 | 1.9e-05 | 7.1e-06 |
-| 64 | 7.9e-08 | 1.7e-07 |
+**Why the stress curves meet at midspan.** The dashed line marks 150 mm from the
+clamp. Each linear taper has its mean height of 25 mm there. All four beams
+also have the same width and bending moment (1.5 N·m), so their outer-fiber
+stress magnitudes all equal 0.72 MPa. Their deflections still range from
+5.73 to 15.43 µm because displacement at a point depends on the curvature
+accumulated between the clamp and that point.
 
-The tip error falls about 16 times per doubling of the element count once the
-mesh resolves the taper. Stress comes from u″, which is only linear within each
-element, so it converges less regularly.
+**Why peak stress can move away from the clamp.** For constant width $w$,
+the bending moment falls with distance $x$ from the clamp, while tapering
+reduces the section modulus $w h(x)^2/6$. Stress rises wherever the section
+modulus falls faster in percentage terms than the moment.
+
+With $t=x/L$ and $r$ the tip-to-root height ratio, the stress magnitude
+relative to its value at the clamp is
+
+$$
+\frac{\sigma(t)}{\sigma(0)} = \frac{1-t}{[1-(1-r)t]^2}.
+$$
+
+The slope of this ratio at the clamp is $1-2r$. At $r=0.5$ the curve
+starts flat and then falls, so the maximum is still at the clamp.
+For $r<0.5$ the curve rises initially and reaches its maximum at
+$x/L=(1-2r)/(1-r)$. For $r=0.25$ this gives $x/L=2/3$, or 200 mm.
+The peak moves into the span even though its magnitude is lower than for
+the uniform beam.
+
+### FEM convergence
+
+![As the mesh doubles from 1 to 64 elements, tip deflection error approaches the fourth-order reference slope. Stress error at 200 mm falls less regularly.](../../figures/06_tapered_beam/fem_convergence.png)
+
+For the steepest taper ($r=0.25$), each step to the right doubles the
+number of elements $N$. The reference values are 30.43237 µm for tip
+deflection and 0.750 MPa for bending stress at $x=200$ mm, where the
+analytical stress peaks. Every mesh is evaluated at that same position.
+This comparison leaves the FEM peak location untested.
+
+Both axes are logarithmic. The plot shows absolute relative error as a
+percentage, $e_N=100\lvert y_{\mathrm{FEM}}/y_{\mathrm{ref}}-1\rvert$.
+The dashed line shows how steeply the error would fall if it scaled as
+$N^{-4}$. Its vertical position is arbitrary. With fourth-order convergence,
+doubling the element count divides the error by $2^4=16$.
+
+| Elements | Tip error | Tip order | Stress error at 200 mm | Stress order |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.859% | — | 8.26% | — |
+| 2 | 0.683% | 0.33 | 4.7% | 0.81 |
+| 4 | 0.196% | 1.80 | 0.0284% | 7.37 |
+| 8 | 0.0237% | 3.05 | 0.0198% | 0.52 |
+| 16 | 0.00186% | 3.67 | 0.000713% | 4.80 |
+| 32 | 0.000124% | 3.91 | 0.000188% | 1.93 |
+| 64 | 0.00000788% | 3.97 | 0.0000170% | 3.47 |
+
+Each observed order $p=\log_2(e_{N/2}/e_N)$ uses the unrounded errors
+for that row and the preceding mesh. From 32 to 64 elements, the tip
+error fell by a factor of 15.71, giving $p=3.97$. The trend on the finer
+meshes supports fourth-order convergence for tip deflection.
+
+Stress error also fell with every refinement, but its rate varied.
+The cubic Hermite displacement gives only linear curvature within each
+element. The evaluation point also alternates between one-third and
+two-thirds of the way through its element as the mesh doubles. A single
+large drop in stress error, such as the one from two to four elements,
+does not establish a consistent order of convergence.
+
+Regenerate both figures from the repository root with
+`python -m experiments.06_tapered_beam.plot`.
 
 ## Limitations
 
