@@ -15,8 +15,8 @@ Moving out from the root, the moment F L (1 - t) falls at relative rate 1, while
 the section modulus b h**2 / 6 falls at relative rate a + 2 c, since h is
 squared. Stress rises off the root only if the section weakens faster than the
 moment drops: a + 2 c > 1, which rearranges to r_b + 2 r_h < 2. With the width
-fixed (r_b = 1) that is r_h < 0.5: halving the height quarters the section
-modulus, exactly cancelling the halved moment. With equal ratios r_b = r_h = r,
+fixed (r_b = 1), the relative rates at the root match when 2 (1 - r_h) = 1.
+The peak moves off the root for r_h < 0.5. With equal ratios r_b = r_h = r,
 the whole section scales by r and the section modulus falls as its cube, so the
 condition 3 r < 2 becomes r < 2/3, the same threshold as a solid circle.
 
