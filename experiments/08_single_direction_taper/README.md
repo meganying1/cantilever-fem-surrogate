@@ -33,6 +33,32 @@ compared with the uniform beam's root stress, and FEM uses 32 elements.
 
 ## Results
 
+![Stress profiles for seven sections. Width taper peaks at the clamp in every case. Height taper moves the peak inward in four cases.](../../figures/08_single_direction_taper/stress_profiles.png)
+
+Each panel shows the first 150 mm of a 300 mm beam. The markers identify
+the largest analytical stress magnitude found over the entire span. An
+orange dot inside a blue square means both tapers peak at the clamp.
+The dotted line marks 100% of each section's own root stress magnitude.
+The table gives signed stresses in MPa, with tension positive.
+
+- **Top row.** Height taper moves the peak 88.6–102.3 mm from the clamp.
+  The increase over root stress is 4.17% for the rectangle, 4.23% for
+  both the T and L sections, and 2.74% for the U-channel.
+- **Bottom row.** Both taper directions keep the peak at the clamp for
+  the hollow rectangle, I-beam and C-channel.
+
+The root moment and root geometry stay fixed for each section, so the
+root stress equals that of the corresponding uniform beam in all 14 cases.
+Along the beam, stress magnitude is $|M|/S$, where $S=I/c$ is the section
+modulus and $c$ is the distance to the farthest fiber. Stress rises when
+the section modulus falls proportionally faster than the moment.
+
+For example, 100 mm from the clamp, the bending moment is 66.7% of its
+root value. With height taper, the solid rectangle retains 64.0% of its
+root section modulus, so stress rises to 104.2% of root stress. The
+I-beam retains 73.8%, so stress falls to 90.3%. These results apply to
+the dimensions and taper ratio tested here.
+
 | Section | Taper | Root stress (MPa) | FEM root vs uniform | Peak stress (MPa) | Peak x (mm) | FEM peak vs analytical |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Rectangle | width | +0.937 | 4.0e-05 | +0.937 | 0 | 4.0e-05 |
@@ -50,12 +76,8 @@ compared with the uniform beam's root stress, and FEM uses 32 elements.
 | U-channel | width | +1.007 | 2.0e-05 | +1.007 | 0 | 2.0e-05 |
 | U-channel | height | +1.007 | -4.1e-05 | +1.035 | 88.6 | -1.1e-07 |
 
-- The analytical root stress matches the uniform beam exactly for every taper.
-- A width-only taper keeps the peak at the root for every section.
-- A height-only taper moves the peak to 100 mm for the solid rectangle, as
-  predicted, and to about 90 to 100 mm for the T, L and U sections, whose solid
-  web or leg behaves like a rectangle. The peak rises by 3 to 4%.
-- The thin-walled I, C and box sections keep the peak at the root even with a
-  height taper.
-- FEM matches to within 6e-5. Its error is largest at the root, where u″ is
-  extrapolated from the first element.
+The FEM columns report signed relative differences at the root and at the
+analytical peak location. All are below 6e-5 in magnitude. The FEM check
+does not independently locate the maximum.
+
+Regenerate from the repository root with `python -m experiments.08_single_direction_taper.plot`.
