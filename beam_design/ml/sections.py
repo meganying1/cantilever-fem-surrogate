@@ -1,0 +1,60 @@
+"""Shared validation and feature support checks for uniform sections."""
+
+import numpy as np
+import pandas as pd
+
+from ..dataset import FEATURE_COLUMNS, TARGET_COLUMNS, features_and_targets
+from ..section_dataset import split_path
+from .evaluation import regression_metrics
+from .regression import fit, fit_linear, predict, predict_linear
+
+THEORY = pd.DataFrame(
+    [[3, -1, 0, 1, -1, -np.log(3)], [1, -1, 1, 1, 0, 0]],
+    index=TARGET_COLUMNS,
+    columns=[*FEATURE_COLUMNS, "intercept"],
+).T
+
+
+def load_splits():
+    training, validation = (
+        pd.read_csv(split_path(name)) for name in ("train", "validation")
+    )
+    for data in (training, validation):
+        values = data[FEATURE_COLUMNS + TARGET_COLUMNS].to_numpy()
+        if not (np.isfinite(values) & (values > 0)).all():
+            raise ValueError("Logs require positive finite features and targets.")
+    return training, validation
+
+
+def evaluate(training, validation):
+    x, actual = features_and_targets(validation)
+    weights = fit(training)
+    predictions = {
+        "raw": predict_linear(x, fit_linear(training)),
+        "log": predict(x, weights),
+    }
+    print(f"\nTraining rows: {len(training)}. Fitted and theoretical log coefficients")
+    print(
+        pd.concat({"fit": weights, "theory": THEORY}, axis=1).to_string(
+            float_format="{:.9g}".format
+        )
+    )
+    print(
+        errors(actual, predictions, validation.section).to_string(
+            float_format="{:.5g}".format
+        )
+    )
+    return predictions
+
+
+def errors(actual, predictions, groups):
+    """Use exactly the same rows for each model within a group."""
+    rows = {"Overall": actual.index, **groups.groupby(groups, sort=False).groups}
+    metrics = {
+        (group, model): regression_metrics(actual.loc[idx], pred.loc[idx])
+        for group, idx in rows.items()
+        for model, pred in predictions.items()
+    }
+    return pd.concat(metrics, names=["group", "model", "target"])[
+        ["MAE (SI)", "Max relative error"]
+    ].unstack()
