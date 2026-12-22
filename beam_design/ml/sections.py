@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+from scipy.spatial import ConvexHull
 
 from ..dataset import FEATURE_COLUMNS, TARGET_COLUMNS, features_and_targets
 from ..section_dataset import split_path
@@ -58,3 +59,29 @@ def errors(actual, predictions, groups):
     return pd.concat(metrics, names=["group", "model", "target"])[
         ["MAE (SI)", "Max relative error"]
     ].unstack()
+
+
+def coverage(training, validation, *, log):
+    """Compare coordinate bounds with the joint convex hull in the chosen space."""
+    x = training[FEATURE_COLUMNS]
+    y = validation[FEATURE_COLUMNS]
+    if log:
+        x, y = np.log(x), np.log(y)
+    low, high = x.min(), x.max()
+    # Unit ranges improve hull conditioning without changing convex membership.
+    hull = ConvexHull((x - low) / (high - low))
+    normals = hull.equations[:, :-1]
+    offsets = hull.equations[:, -1]
+    points = ((y - low) / (high - low)).to_numpy()
+    inside = np.ones(len(y), dtype=bool)
+    for start in range(0, len(points), 128):
+        batch = points[start : start + 128]
+        inside[start : start + 128] = (batch @ normals.T + offsets <= 1e-10).all(axis=1)
+    outside = ((y < low) | (y > high)).any(axis=1)
+    return pd.Series(
+        np.select(
+            [outside, inside], ["outside ranges", "inside hull"], default="ranges only"
+        ),
+        index=y.index,
+        name="coverage",
+    )
