@@ -29,6 +29,8 @@ class NeuralNetwork(nn.Module):
                 [nn.Linear(sizes[i - 1], sizes[i]), nn.ReLU()]
             )
 
+        # A positive deflection or stress below its training mean has a negative
+        # standardized value, so the output layer must allow negative predictions.
         self.linear_relu_stack.append(nn.Linear(sizes[-1], output_size))
 
     def forward(self, features: Tensor) -> Tensor:
@@ -70,13 +72,14 @@ def fit(
     training_features, training_targets = features_and_targets(training)
     validation_features, validation_targets = features_and_targets(validation)
 
-    # Use training-only statistics for both splits to avoid data leakage.
+    # Use training statistics for both splits so validation data cannot affect scaling.
     feature_means = training_features.mean()
     feature_stds = training_features.std(ddof=0)
     target_means = training_targets.mean()
     target_stds = training_targets.std(ddof=0)
 
-    # Standardize inputs and targets so their different units do not dominate training.
+    # Scale each target separately so stress in Pa doesn't dominate deflection in m
+    # when averaging squared errors.
     training_features_standardized = (training_features - feature_means) / feature_stds
     training_targets_standardized = (training_targets - target_means) / target_stds
 
@@ -92,7 +95,6 @@ def fit(
         validation_features_standardized, validation_targets_standardized
     )
 
-    # Shuffle paired training rows each epoch; keep validation order fixed.
     training_dataloader = DataLoader(
         training_dataset, batch_size=batch_size, shuffle=True
     )
@@ -100,7 +102,6 @@ def fit(
         validation_dataset, batch_size=batch_size, shuffle=False
     )
 
-    # MSE is calculated in standardized target space, not physical units.
     criterion = nn.MSELoss()
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
 
@@ -114,15 +115,21 @@ def fit(
         for batch_feature, batch_target in training_dataloader:
             predictions = model(batch_feature)
             loss = criterion(predictions, batch_target)
+
+            # Gradients accumulate by default. Clear them before computing this batch's
+            # gradients and updating the weights once for the batch.
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
-            # Weight each batch mean by its sample count, including the final batch.
+
+            # Weight each batch mean by its size so every beam counts equally,
+            # even when the last batch is smaller.
             training_loss_sum += batch_feature.shape[0] * loss.item()
 
         training_losses.append(training_loss_sum / len(training_dataset))
 
-        # Evaluate the end-of-epoch weights without gradients or optimizer updates.
+        # Training loss spans several weight updates. Validation measures the
+        # fixed model at the end of the epoch.
         model.eval()
         validation_loss_sum = 0.0
 
@@ -134,7 +141,6 @@ def fit(
 
         validation_losses.append(validation_loss_sum / len(validation_dataset))
 
-    # Retain the statistics for inference and the losses for learning curves.
     return FittedNeuralNetwork(
         model=model,
         feature_means=feature_means,
