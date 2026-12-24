@@ -37,9 +37,18 @@ DEFAULT_SIZE = 1000
 DEFAULT_PATH = Path("data") / "uniform_rectangles_tip_load.csv"
 
 
-def features_and_targets(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Select inputs (L, I, c, F, E) and targets (tip deflection, peak stress magnitude)."""
-    return data[FEATURE_COLUMNS], data[TARGET_COLUMNS]
+def features_and_targets(
+    data: pd.DataFrame,
+    *,
+    feature_columns: list[str] | None = None,
+    target_columns: list[str] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Select feature and target columns, defaulting to the original beam inputs and outputs."""
+    if feature_columns is None:
+        feature_columns = FEATURE_COLUMNS
+    if target_columns is None:
+        target_columns = TARGET_COLUMNS
+    return data[feature_columns], data[target_columns]
 
 
 def split_dataset(

@@ -5,7 +5,7 @@ from tabulate import tabulate
 
 from beam_design.dataset import DEFAULT_PATH, features_and_targets
 from beam_design.ml.evaluation import regression_metrics
-from beam_design.ml.regression import fit, fit_linear, predict, predict_linear
+from beam_design.ml.regression import fit, predict
 
 
 def main() -> None:
@@ -13,7 +13,7 @@ def main() -> None:
     validation = pd.read_csv(DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_validation"))
     features, actual = features_and_targets(validation)
     predictions = {
-        "Raw linear": predict_linear(features, fit_linear(training)),
+        "Raw linear": predict(features, fit(training, log_linear=False)),
         "Log-linear": predict(features, fit(training)),
     }
     print(f"Models fitted on {len(training)} beams and evaluated on {len(validation)}")

@@ -98,7 +98,7 @@ def plot_length_sweep(training, longer, raw, log, networks):
         beam.iloc[np.zeros(len(lengths), dtype=int)].reset_index(drop=True), lengths
     )
     x, actual = features_and_targets(sweep)
-    linear = regression.predict_linear(x, raw)
+    linear = regression.predict(x, raw)
     logged = regression.predict(x, log)
     runs = [nn.predict(x, net) for net in networks]
     neural = sum(runs) / len(runs)
@@ -202,7 +202,7 @@ def main():
             raise ValueError("Log-linear regression requires finite positive values.")
 
     original, longer = paired_beams(training, validation)
-    raw = regression.fit_linear(training)
+    raw = regression.fit(training, log_linear=False)
     log = regression.fit(training)
     networks = train_networks(training, validation)
     for label, rows in [
@@ -212,7 +212,7 @@ def main():
     ]:
         x, actual = features_and_targets(rows)
         predictions = {
-            "Raw linear": regression.predict_linear(x, raw),
+            "Raw linear": regression.predict(x, raw),
             "Log-linear": regression.predict(x, log),
             **{
                 f"NN seed {seed}": nn.predict(x, net)
