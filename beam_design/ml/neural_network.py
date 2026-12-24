@@ -154,5 +154,26 @@ def fit(
 
 def predict(features: pd.DataFrame, fitted: FittedNeuralNetwork) -> pd.DataFrame:
     """Return predictions in physical units with the original row index."""
-    # TODO: Apply the fitted preprocessing, perform inference, and restore units.
-    raise NotImplementedError
+    # Reuse the training feature statistics so inputs are in the coordinate
+    # system the model learned. Feature columns must follow the training order.
+    features_standardized = (features - fitted.feature_means) / fitted.feature_stds
+    features_tensor = torch.tensor(
+        features_standardized.to_numpy(), dtype=torch.float32
+    )
+
+    model = fitted.model
+    model.eval()
+    with torch.no_grad():
+        predictions = model(features_tensor)
+
+    # Restore row and target labels so pandas aligns the scaling statistics
+    # with the correct output columns (deflection and stress).
+    predictions = pd.DataFrame(
+        predictions.numpy(),
+        index=features.index,
+        columns=fitted.target_means.index,
+    )
+    # Invert target standardization (y = z * std + mean) to recover m and Pa.
+    predictions = (predictions * fitted.target_stds) + fitted.target_means
+
+    return predictions
