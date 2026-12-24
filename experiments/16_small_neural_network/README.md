@@ -47,12 +47,19 @@ python -m experiments.16_small_neural_network.experiment
 | All validation (200) | Raw linear | 4.882 | 16.58 |
 | | Log-linear | 6.837e-13 | 5.729e-13 |
 | | Neural network | 3.290 | 12.67 |
-| Matched originals (84) | Raw linear | 3.866 | 11.66 |
+| Interpolation (84) | Raw linear | 3.866 | 11.66 |
 | | Log-linear | 2.613e-13 | 2.314e-13 |
 | | Neural network | 2.291 | 6.053 |
-| Same beams at 1.25 m (84) | Raw linear | 21.68 | 21.48 |
+| Extrapolation at 1.25 m (84) | Raw linear | 21.68 | 21.48 |
 | | Log-linear | 3.331e-12 | 6.573e-13 |
 | | Neural network | 16.66 | 15.91 |
+
+**Both comparisons use validation data.** Interpolation uses 84 of the 200
+validation beams that fall inside the training convex hulls in both raw and
+log feature space and still satisfy the small-deflection limit when lengthened.
+For extrapolation, we lengthened those same 84 designs to 1.25 m and
+recalculated the analytical tip deflection and peak stress. The 100 test
+beams remained untouched.
 
 ![Training and validation MSE decline over 200 epochs](../../figures/16_small_neural_network/learning_curves.png)
 

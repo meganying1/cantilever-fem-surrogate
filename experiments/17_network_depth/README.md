@@ -9,6 +9,12 @@ depth may not help outside the training range.
 After seeing mixed results for three layers, I expect diminishing returns
 from a fourth layer and different outcomes for deflection and stress.
 
+### Rerunning the experiment
+
+I predict that rerunning Experiment 17 might give different results because
+the training batches are shuffled. Each batch updates the weights before
+the next batch, so changing the order could change the fitted network.
+
 ## Design
 
 Change the number of ReLU hidden layers while keeping 32 neurons per layer.
@@ -42,7 +48,7 @@ guarantee identical initial weights or batch order across architectures.
 1. **Validation** — Check whether mean absolute error (MAE) falls at both
    steps, from two to three layers and from three to four. Judge deflection and
    stress separately. Check individual seeds for reversals.
-2. **Matched originals** — Repeat on the 84 validation designs inside both
+2. **Interpolation** — Repeat on the 84 validation designs inside both
    raw and log training hulls that still satisfy the small-deflection limit
    when lengthened. This subset overlaps the full validation set.
 3. **Extrapolation** — Compare depths on those same 84 designs at 1.25 m,
@@ -75,10 +81,75 @@ marks the lowest mean for each target and group.
 | --- | --- | ---: | ---: | ---: | ---: |
 | Validation (200) | Deflection (mm) | 3.290 | **2.664** | 2.768 | 2.698 |
 | Validation (200) | Peak stress (MPa) | 12.671 | 11.039 | 10.790 | **10.458** |
-| Matched originals (84) | Deflection (mm) | 2.291 | 1.448 | 1.400 | **1.297** |
-| Matched originals (84) | Peak stress (MPa) | 6.053 | 4.470 | 4.274 | **4.075** |
-| Same designs at 1.25 m (84) | Deflection (mm) | 16.664 | 13.997 | **13.018** | 13.323 |
-| Same designs at 1.25 m (84) | Peak stress (MPa) | 15.906 | 12.476 | 12.788 | **12.081** |
+| Interpolation (84) | Deflection (mm) | 2.291 | 1.448 | 1.400 | **1.297** |
+| Interpolation (84) | Peak stress (MPa) | 6.053 | 4.470 | 4.274 | **4.075** |
+| Extrapolation at 1.25 m (84) | Deflection (mm) | 16.664 | 13.997 | **13.018** | 13.323 |
+| Extrapolation at 1.25 m (84) | Peak stress (MPa) | 15.906 | 12.476 | 12.788 | **12.081** |
+
+### Batch shuffling and reproducibility
+
+Two complete runs on the same CPU setup agreed on all 54 per-run MAEs at
+the printed precision (three depths × three seeds × three groups × two
+targets). The predicted difference between reruns did not appear.
+
+The training loader uses `shuffle=True`. The first two epochs had different
+row orders in all nine fits. A separate check using the same initialization
+and data loaders reproduced those two orders when restarted with the same
+depth and seed. Each call to `torch.manual_seed(seed)` before model creation
+restarts the pseudorandom sequence. The order can change between epochs
+while the sequence of shuffles repeats across runs.
+
+Changing the seed can change both initial weights and batch order. Different
+depths also use different numbers of random draws to initialize weights.
+The variation across the three seeds therefore cannot be attributed to
+shuffling alone.
+
+### Learning curves
+
+![Training and validation loss for two, three and four hidden layers](../../figures/17_network_depth/learning_curves.png)
+
+Lines show mean standardized MSE across three seeds. Shading spans the
+minimum to maximum. MSE averages squared errors across both standardized
+targets. Training loss averages batches during updates, while validation
+uses the weights at the end of each epoch.
+
+Each orange diamond marks the epoch with the lowest validation MSE after
+averaging the three runs at each epoch. All reported MAEs still use epoch 200.
+
+| Hidden layers | Epoch of minimum | Minimum mean validation MSE | Mean validation MSE at epoch 200 |
+| ---: | ---: | ---: | ---: |
+| 2 | 199 | 0.35358 | 0.35835 |
+| 3 | 108 | 0.35547 | 0.37418 |
+| 4 | 92 | 0.35165 | 0.38489 |
+
+Four layers had the lowest minimum but the highest final validation MSE.
+The minima are close, and a single low point on a noisy curve does not
+establish the best stopping epoch for a new run.
+
+From epoch 100 to 200, four-layer training MSE fell from 0.200 to 0.147
+while validation MSE rose from 0.359 to 0.385. Three layers showed a smaller
+rise in validation MSE. With two layers validation MSE fell from 0.376 to
+0.358. This suggests late overfitting in the deeper networks. It does not
+establish which target contributed most to the rise.
+
+### Error by depth
+
+![Individual and mean errors by depth for validation, interpolation and extrapolation](../../figures/17_network_depth/depth_errors.png)
+
+**Both comparisons use validation data.** Interpolation uses 84 of the 200
+validation beams that fall inside the training convex hulls in both raw and
+log feature space and still satisfy the small-deflection limit when lengthened.
+For extrapolation, we lengthened those same 84 designs to 1.25 m and
+recalculated the analytical tip deflection and peak stress. The 100 test
+beams remained untouched.
+
+Each blue dot is one run's mean absolute error in physical units. Orange
+diamonds average the three run MAEs. Some dots overlap. Compare heights
+within each panel because the vertical scales differ. The wider spread
+among runs for longer beams makes the mean rankings less conclusive.
+The one-layer points use the per-seed MAEs printed by Experiment 16, so
+regenerating this figure requires only the nine deeper fits. The largest
+drop in mean error occurred from one to two layers in all six panels.
 
 ## Interpretation
 
@@ -89,7 +160,7 @@ reduced stress MAE by 0.332 MPa, slightly more than the third layer's
 0.249 MPa improvement. The gains were smaller than the initial jump from
 one to two layers, but did not shrink consistently with depth.
 
-For the matched originals, four layers gave the lowest mean error on both
+For the interpolation subset, four layers gave the lowest mean error on both
 targets. After lengthening these same beams, adding a fourth layer raised
 deflection MAE by 0.305 mm and lowered stress MAE by 0.707 MPa. This split
 supports the prediction of mixed results. The four-layer stress MAEs at
