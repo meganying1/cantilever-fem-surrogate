@@ -36,9 +36,9 @@ class SectionGeneralizationTests(unittest.TestCase):
         self.assertTrue(mixed.section.value_counts().between(7, 8).all())
         x, y = features_and_targets(self.val)
         for train in (mixed, rectangles, self.train):
-            weights = fit(train)
-            np.testing.assert_allclose(weights, THEORY, atol=1e-10)
-            np.testing.assert_allclose(predict(x, weights), y, rtol=1e-10)
+            fitted = fit(train)
+            np.testing.assert_allclose(fitted.weights, THEORY, atol=1e-10)
+            np.testing.assert_allclose(predict(x, fitted), y, rtol=1e-10)
 
     def test_rectangle_match_for_two_circles(self):
         plot = import_module("experiments.15_section_generalization.plot")

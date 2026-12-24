@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from beam_design.dataset import RANGES, features_and_targets
-from beam_design.ml.regression import fit_linear, predict_linear
+from beam_design.ml.regression import fit, predict
 from beam_design.ml.sections import coverage, load_splits
 from experiments.plotting import COLORS, save, setup
 
@@ -162,7 +162,7 @@ def main():
     for name, train in cohorts.items():
         label = "Rectangles" if name == "rectangles" else "Mixed"
         errors[f"{label} ({len(train):,})"] = (
-            predict_linear(x, fit_linear(train)) - actual
+            predict(x, fit(train, log_linear=False)) - actual
         ).abs() * [1e3, 1e-6]
     order = plot_features(beams)
     plot_strategies(errors, beams.section, order)

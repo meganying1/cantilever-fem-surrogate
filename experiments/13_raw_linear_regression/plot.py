@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 
 from beam_design.dataset import DEFAULT_PATH, features_and_targets
-from beam_design.ml.regression import fit, fit_linear, predict, predict_linear
+from beam_design.ml.regression import fit, predict
 from experiments.plotting import COLORS, save, setup
 
 
@@ -15,7 +15,7 @@ def main() -> None:
     val = pd.read_csv(DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_validation"))
     features, actual = features_and_targets(val)
     models = {
-        "Raw linear": predict_linear(features, fit_linear(train)),
+        "Raw linear": predict(features, fit(train, log_linear=False)),
         "Log-linear": predict(features, fit(train)),
     }
     units = [("Tip deflection", "mm", 1e3), ("Peak stress", "MPa", 1e-6)]
@@ -71,7 +71,7 @@ def sweeps(train):
     fig, axes = plt.subplots(
         2, 3, figsize=(12, 6.5), sharex="col", sharey="row", layout="constrained"
     )
-    raw, log = fit_linear(train), fit(train)
+    raw, log = fit(train, log_linear=False), fit(train)
     for j, (variable, lo, hi, label) in enumerate(
         [
             ("length_m", 0.15, 1, "Length (m)"),
@@ -96,7 +96,7 @@ def sweeps(train):
             x.force_n * x.length_m**3 / (3 * x.youngs_modulus_pa * x.inertia_m4),
             x.force_n * x.length_m * x.extreme_fiber_m / x.inertia_m4,
         ]
-        pred = predict_linear(x, raw)
+        pred = predict(x, raw)
         logpred = predict(x, log)
         for i, scale in enumerate([1e3, 1e-6]):
             ax = axes[i, j]

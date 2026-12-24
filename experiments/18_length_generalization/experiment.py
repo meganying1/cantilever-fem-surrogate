@@ -97,9 +97,9 @@ def evaluate(training, validation, groups):
 
     if (training[FEATURE_COLUMNS + TARGET_COLUMNS] <= 0).any().any():
         raise ValueError("Log-linear fitting requires positive inputs and targets.")
-    linear = regression.fit_linear(training)
+    linear = regression.fit(training, log_linear=False)
     log_linear = regression.fit(training)
-    record("Raw", 0, lambda x: regression.predict_linear(x, linear))
+    record("Raw", 0, lambda x: regression.predict(x, linear))
     record("Log", 0, lambda x: regression.predict(x, log_linear))
     for depth in DEPTHS:
         for seed in SEEDS:

@@ -7,7 +7,7 @@ from scipy.spatial import ConvexHull
 from ..dataset import FEATURE_COLUMNS, TARGET_COLUMNS, features_and_targets
 from ..section_dataset import split_path
 from .evaluation import regression_metrics
-from .regression import fit, fit_linear, predict, predict_linear
+from .regression import fit, predict
 
 THEORY = pd.DataFrame(
     [[3, -1, 0, 1, -1, -np.log(3)], [1, -1, 1, 1, 0, 0]],
@@ -29,14 +29,14 @@ def load_splits():
 
 def evaluate(training, validation):
     x, actual = features_and_targets(validation)
-    weights = fit(training)
+    fitted = fit(training)
     predictions = {
-        "raw": predict_linear(x, fit_linear(training)),
-        "log": predict(x, weights),
+        "raw": predict(x, fit(training, log_linear=False)),
+        "log": predict(x, fitted),
     }
     print(f"\nTraining rows: {len(training)}. Fitted and theoretical log coefficients")
     print(
-        pd.concat({"fit": weights, "theory": THEORY}, axis=1).to_string(
+        pd.concat({"fit": fitted.weights, "theory": THEORY}, axis=1).to_string(
             float_format="{:.9g}".format
         )
     )
