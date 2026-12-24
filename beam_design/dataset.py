@@ -63,25 +63,34 @@ def sample_uniform_rectangles(n: int, seed: int = 0) -> pd.DataFrame:
     batches = []
     kept = 0
     while kept < n:
-        batch = _sample_designs(rng, n - kept)
-        # Euler-Bernoulli ignores shear deformation, which is only small for slender
-        # beams, and assumes small deflections. Designs outside those limits would get
-        # invalid labels, so they are replaced with fresh samples.
-        slender = batch.length_m >= MIN_SLENDERNESS * batch.height_m
-        small = batch.tip_deflection_m <= MAX_DEFLECTION_RATIO * batch.length_m
-        batch = batch[slender & small]
+        batch = sample_candidates(rng, n - kept)
+        batch = batch[valid_designs(batch)]
         batches.append(batch)
         kept += len(batch)
     return pd.concat(batches, ignore_index=True)
 
 
-def _sample_designs(rng: np.random.Generator, n: int) -> pd.DataFrame:
+def valid_designs(batch: pd.DataFrame) -> pd.Series:
+    """Keep slender beams with small deflections for the Euler-Bernoulli labels."""
+    slender = batch.length_m >= MIN_SLENDERNESS * batch.height_m
+    small = batch.tip_deflection_m <= MAX_DEFLECTION_RATIO * batch.length_m
+    return slender & small
+
+
+def sample_candidates(
+    rng: np.random.Generator,
+    n: int,
+    *,
+    length_range: tuple[float, float] = RANGES["length_m"],
+) -> pd.DataFrame:
+    """Draw labeled candidates before applying the beam theory validity limits."""
+    ranges = {**RANGES, "length_m": length_range}
     # Log-uniform sampling covers each factor of 10 equally, which suits power laws
     # like δ = F L³ / (3 E I). Uniform sampling would leave small beams sparse.
     designs = pd.DataFrame(
         {
             name: np.exp(rng.uniform(np.log(low), np.log(high), n))
-            for name, (low, high) in RANGES.items()
+            for name, (low, high) in ranges.items()
         }
     )
     labels = [
