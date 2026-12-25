@@ -97,6 +97,17 @@ class DistributedLoadTests(unittest.TestCase):
             rtol=1e-10,
         )
 
+    def test_resplitting_shuffled_pairs_keeps_designs_together(self):
+        pairs = add_distributed_loads(sample_uniform_rectangles(20)).sample(
+            frac=1, random_state=5
+        )
+        parts = split_dataset(pairs)
+        self.assertEqual([len(part) for part in parts], [28, 8, 4])
+        pd.testing.assert_frame_equal(pd.concat(parts).sort_index(), pairs.sort_index())
+        for part in parts:
+            counts = part.groupby(dataset.FEATURE_COLUMNS).is_distributed.nunique()
+            self.assertTrue((counts == 2).all())
+
     def test_loads_export_keeps_pairs_in_original_splits(self):
         with TemporaryDirectory() as directory:
             tip = Path(directory) / dataset.DEFAULT_PATH.name

@@ -55,15 +55,24 @@ def features_and_targets(
 def split_dataset(
     data: pd.DataFrame, seed: int = 42
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Shuffle whole rows and return training (70%), validation (20%) and test (10%)."""
-    shuffled = data.sample(frac=1, random_state=seed)
-    train_end = round(0.7 * len(data))
-    validation_end = round(0.9 * len(data))
-    return (
-        shuffled.iloc[:train_end],
-        shuffled.iloc[train_end:validation_end],
-        shuffled.iloc[validation_end:],
+    """Split designs 70/20/10, keeping both load cases for each beam together."""
+    groups = None
+    designs = data
+    if "is_distributed" in data:
+        groups = data.groupby(FEATURE_COLUMNS, sort=False, dropna=False).ngroup()
+        designs = groups.drop_duplicates()
+    designs = designs.sample(frac=1, random_state=seed)
+
+    train_end = round(0.7 * len(designs))
+    validation_end = round(0.9 * len(designs))
+    splits = (
+        designs.iloc[:train_end],
+        designs.iloc[train_end:validation_end],
+        designs.iloc[validation_end:],
     )
+    if groups is not None:
+        return tuple(data.loc[groups.isin(split)] for split in splits)
+    return splits
 
 
 def sample_uniform_rectangles(n: int, seed: int = 0) -> pd.DataFrame:

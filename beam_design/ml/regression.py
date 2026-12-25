@@ -15,6 +15,14 @@ class FittedRegression:
     log_linear: bool
 
 
+def _positive_log(values: pd.DataFrame) -> pd.DataFrame:
+    valid = (np.isfinite(values) & (values > 0)).fillna(False).all()
+    if not valid.all():
+        invalid = ", ".join(valid.index[~valid])
+        raise ValueError(f"Logarithms require finite positive values in {invalid}.")
+    return np.log(values)
+
+
 def design_matrix(
     features: pd.DataFrame,
     categorical_columns: list[str] | None = None,
@@ -26,7 +34,7 @@ def design_matrix(
         else features.columns
     )
     matrix = features.copy()
-    matrix[continuous_columns] = np.log(matrix[continuous_columns])
+    matrix[continuous_columns] = _positive_log(matrix[continuous_columns])
     return matrix.assign(intercept=1.0)
 
 
@@ -43,10 +51,15 @@ def fit(
         training, feature_columns=feature_columns, target_columns=target_columns
     )
 
+    missing = set(categorical_columns or []) - set(features.columns)
+    if missing:
+        raise ValueError(
+            f"Include categorical columns in feature_columns: {sorted(missing)}"
+        )
+
     if log_linear:
         matrix = design_matrix(features, categorical_columns)
-        # Solve matrix @ weights ≈ log(targets) for both outputs at once.
-        weights = _fit_coefficients(matrix, np.log(targets))
+        weights = _fit_coefficients(matrix, _positive_log(targets))
     else:
         means = features.mean()
         scales = features.std(ddof=0)
