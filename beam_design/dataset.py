@@ -11,7 +11,7 @@ import pandas as pd
 from ._validation import require_positive_integer
 from .analytical import peak_bending_stress, tip_deflection
 from .geometry import Beam, Rectangle
-from .loads import TipLoad
+from .loads import DistributedLoad, TipLoad
 from .material import Material
 
 # (low, high) in SI units, sampled log-uniformly.
@@ -35,6 +35,7 @@ FEATURE_COLUMNS = [
 ]
 DEFAULT_SIZE = 1000
 DEFAULT_PATH = Path("data") / "uniform_rectangles_tip_load.csv"
+LOADS_PATH = Path("data") / "uniform_rectangles_all_loads.csv"
 
 
 def features_and_targets(
@@ -126,6 +127,39 @@ def _label(
     )
 
 
+def add_distributed_loads(data: pd.DataFrame) -> pd.DataFrame:
+    """Pair each tip-loaded beam with a uniformly distributed load of equal total force."""
+    data_tip = data.copy().assign(is_distributed=0)
+    data_distributed = data.copy().assign(is_distributed=1)
+
+    peak_stresses = []
+    tip_deflections = []
+
+    for row in data_distributed.itertuples(index=False):
+        width, height, length, force, modulus = (
+            row.width_m,
+            row.height_m,
+            row.length_m,
+            row.force_n,
+            row.youngs_modulus_pa,
+        )
+        section = Rectangle(width=width, height=height)
+        beam = Beam(length=length, cross_section=section)
+        # Keep F in the dataset and use w = F/L in N/m for the uniform load.
+        load = DistributedLoad(force / length)
+        _, peak_stress = peak_bending_stress(beam, load)
+
+        peak_stresses.append(abs(peak_stress))
+        tip_deflections.append(
+            tip_deflection(beam, Material(youngs_modulus=modulus), load)
+        )
+
+    data_distributed["peak_stress_pa"] = peak_stresses
+    data_distributed["tip_deflection_m"] = tip_deflections
+
+    return pd.concat([data_tip, data_distributed], ignore_index=True)
+
+
 def main() -> None:
     import argparse
 
@@ -135,18 +169,31 @@ def main() -> None:
         action="store_true",
         help="Generate the nine-section dataset only.",
     )
-    if parser.parse_args().sections:
+    parser.add_argument(
+        "--loads",
+        action="store_true",
+        help="Generate dataset with concentrated and distributed loads.",
+    )
+    args = parser.parse_args()
+    if args.sections:
         from .section_dataset import generate
 
         generate()
         return
-    DEFAULT_PATH.parent.mkdir(exist_ok=True)
+    path = LOADS_PATH if args.loads else DEFAULT_PATH
+    path.parent.mkdir(exist_ok=True)
     data = sample_uniform_rectangles(DEFAULT_SIZE)
-    data.to_csv(DEFAULT_PATH, index=False)
     names = ("train", "validation", "test")
+    processed_splits = []
+    # Split beams first so both load cases for a beam stay in the same split.
     for name, split in zip(names, split_dataset(data), strict=True):
-        path = DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_{name}")
-        split.to_csv(path, index=False)
+        split_path = path.with_stem(f"{path.stem}_{name}")
+        if args.loads:
+            split = add_distributed_loads(split)
+        processed_splits.append(split)
+        split.to_csv(split_path, index=False)
+    final_data = pd.concat(processed_splits, ignore_index=True) if args.loads else data
+    final_data.to_csv(path, index=False)
 
 
 if __name__ == "__main__":

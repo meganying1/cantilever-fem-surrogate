@@ -1,12 +1,18 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
+from beam_design import dataset
 from beam_design.dataset import (
     MAX_DEFLECTION_RATIO,
     MIN_SLENDERNESS,
     RANGES,
+    TARGET_COLUMNS,
+    add_distributed_loads,
     features_and_targets,
     sample_uniform_rectangles,
     split_dataset,
@@ -54,6 +60,75 @@ class DatasetTests(unittest.TestCase):
         )
         # For a uniform cantilever under a tip load, the peak is at the wall.
         np.testing.assert_allclose(stress, np.abs(force * length * offset / inertia))
+
+
+class DistributedLoadTests(unittest.TestCase):
+    def test_pairs_preserve_original_beams_and_total_force(self):
+        training, _, _ = split_dataset(sample_uniform_rectangles(20))
+        original = training.copy()
+        pairs = add_distributed_loads(training)
+        pd.testing.assert_frame_equal(training, original)
+        self.assertTrue(pairs.index.is_unique)
+        self.assertEqual(len(pairs), 2 * len(original))
+        tip = pairs.loc[pairs.is_distributed == 0, original.columns]
+        uniform = pairs.loc[pairs.is_distributed == 1, original.columns]
+        pd.testing.assert_frame_equal(
+            tip.reset_index(drop=True), original.reset_index(drop=True)
+        )
+        pd.testing.assert_frame_equal(
+            uniform.drop(columns=TARGET_COLUMNS).reset_index(drop=True),
+            original.drop(columns=TARGET_COLUMNS).reset_index(drop=True),
+        )
+
+    def test_uniform_load_matches_closed_forms(self):
+        pairs = add_distributed_loads(sample_uniform_rectangles(20))
+        uniform = pairs[pairs.is_distributed == 1]
+        self.assertEqual(len(uniform), 20)
+        inputs, targets = features_and_targets(uniform)
+        length, inertia, offset, force, modulus = inputs.to_numpy().T
+        np.testing.assert_allclose(
+            targets.tip_deflection_m,
+            force * length**3 / (8 * modulus * inertia),
+            rtol=1e-10,
+        )
+        np.testing.assert_allclose(
+            targets.peak_stress_pa,
+            np.abs(force * length * offset / (2 * inertia)),
+            rtol=1e-10,
+        )
+
+    def test_loads_export_keeps_pairs_in_original_splits(self):
+        with TemporaryDirectory() as directory:
+            tip = Path(directory) / dataset.DEFAULT_PATH.name
+            loads = Path(directory) / dataset.LOADS_PATH.name
+            with patch.multiple(
+                dataset, DEFAULT_PATH=tip, LOADS_PATH=loads, DEFAULT_SIZE=20
+            ):
+                with patch("sys.argv", ["dataset"]):
+                    dataset.main()
+                originals = {p: p.read_bytes() for p in tip.parent.glob("*.csv")}
+                self.assertEqual(len(originals), 4)
+                with patch("sys.argv", ["dataset", "--loads"]):
+                    dataset.main()
+            for path, content in originals.items():
+                self.assertEqual(path.read_bytes(), content)
+            pd.testing.assert_frame_equal(
+                pd.read_csv(tip), sample_uniform_rectangles(20)
+            )
+            parts = []
+            for name, count in (("train", 14), ("validation", 4), ("test", 2)):
+                baseline = pd.read_csv(tip.with_stem(f"{tip.stem}_{name}"))
+                pairs = pd.read_csv(loads.with_stem(f"{loads.stem}_{name}"))
+                self.assertEqual(len(pairs), 2 * count)
+                for flag in (0, 1):
+                    rows = pairs.loc[pairs.is_distributed == flag, list(RANGES)]
+                    pd.testing.assert_frame_equal(
+                        rows.reset_index(drop=True), baseline[list(RANGES)]
+                    )
+                parts.append(pairs)
+            pd.testing.assert_frame_equal(
+                pd.read_csv(loads), pd.concat(parts, ignore_index=True)
+            )
 
 
 if __name__ == "__main__":
