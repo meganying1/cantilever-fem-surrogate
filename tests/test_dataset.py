@@ -1,4 +1,6 @@
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -85,6 +87,15 @@ class DistributedLoadTests(unittest.TestCase):
             uniform.drop(columns=TARGET_COLUMNS).reset_index(drop=True),
             original.drop(columns=TARGET_COLUMNS).reset_index(drop=True),
         )
+
+    def test_conflicting_generation_modes(self):
+        with (
+            patch("sys.argv", ["dataset", "--sections", "--loads"]),
+            redirect_stderr(StringIO()),
+            self.assertRaises(SystemExit) as error,
+        ):
+            dataset.main()
+        self.assertEqual(error.exception.code, 2)
 
     def test_rejects_invalid_total_force(self):
         for force in (np.nan, np.inf, -1.0):

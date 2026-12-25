@@ -1,4 +1,4 @@
-"""Uniform rectangular cantilevers under a tip load, labeled analytically.
+"""Analytically labeled cantilevers with tip or uniformly distributed loads.
 
 Run ``python -m beam_design.dataset`` to regenerate the full CSV and its splits.
 """
@@ -197,12 +197,13 @@ def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
         "--sections",
         action="store_true",
         help="Generate the nine-section dataset only.",
     )
-    parser.add_argument(
+    modes.add_argument(
         "--loads",
         action="store_true",
         help="Generate dataset with concentrated and distributed loads.",
