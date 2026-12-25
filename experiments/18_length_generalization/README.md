@@ -25,7 +25,7 @@ these rows. These comparisons measure performance on each population.
 Experiment 16's paired comparison isolates length for a fixed design.
 
 Run from the repository root with the data, solver and learning dependencies.
-The recorded run used CPU PyTorch 2.5.0.
+The recorded run used CPU PyTorch 2.5.0. A repeat with CPU PyTorch 2.5.1 reproduced the reported means.
 
 ```sh
 python -m beam_design.dataset
