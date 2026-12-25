@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from beam_design import analytical
-from beam_design.fem import bending_stress, solve_cantilever
+from beam_design.fem import solve_cantilever, stress_profile
 from experiments.plotting import COLORS, save, setup
 
 from .experiment import (
@@ -31,10 +31,7 @@ def plot_element_stress_error() -> None:
         np.array([analytical.bending_stress(BEAM, DISTRIBUTED_LOAD, s) for s in x])
         / 1000
     )
-    fem = (
-        np.array([bending_stress(BEAM, MATERIAL, solution, N_ELEMENTS, s) for s in x])
-        / 1000
-    )
+    fem = stress_profile(BEAM, MATERIAL, solution, N_ELEMENTS, x) / 1000
     fig, (top, ax) = plt.subplots(
         2, 1, sharex=True, figsize=(8.8, 6.6), layout="constrained"
     )
@@ -49,10 +46,11 @@ def plot_element_stress_error() -> None:
     ax.plot(xi, theory, label="Predicted error")
     points = [*POINTS.values(), 1.0]
     for i in range(N_ELEMENTS):
+        positions = np.minimum(BEAM.length, (i + np.array(points)) * h)
+        stresses = stress_profile(BEAM, MATERIAL, solution, N_ELEMENTS, positions)
         values = [
-            stress_error(DISTRIBUTED_LOAD, N_ELEMENTS, min(BEAM.length, (i + s) * h))
-            / 1000
-            for s in points
+            (stress - analytical.bending_stress(BEAM, DISTRIBUTED_LOAD, x)) / 1000
+            for stress, x in zip(stresses, positions, strict=True)
         ]
         ax.scatter(
             points,

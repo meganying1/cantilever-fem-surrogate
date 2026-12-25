@@ -24,7 +24,7 @@ from itertools import pairwise
 from tabulate import tabulate
 
 from beam_design import analytical
-from beam_design.fem import bending_stress, solve_cantilever
+from beam_design.fem import bending_stress, solve_cantilever, stress_profile
 from beam_design.geometry import Beam, Rectangle
 from beam_design.loads import DistributedLoad, TipLoad
 from beam_design.material import Material
@@ -69,12 +69,15 @@ def main() -> None:
     h = BEAM.length / N_ELEMENTS
     scale = error_scale(N_ELEMENTS)
     rows = []
+    solution = solve_cantilever(BEAM, MATERIAL, DISTRIBUTED_LOAD, N_ELEMENTS)
     for element in range(N_ELEMENTS):
         row = {"Element": element + 1}
-        for name, xi in POINTS.items():
+        positions = [(element + xi) * h for xi in POINTS.values()]
+        stresses = stress_profile(BEAM, MATERIAL, solution, N_ELEMENTS, positions)
+        for name, x, stress in zip(POINTS, positions, stresses, strict=True):
             row[name] = (
-                stress_error(DISTRIBUTED_LOAD, N_ELEMENTS, (element + xi) * h) / scale
-            )
+                stress - analytical.bending_stress(BEAM, DISTRIBUTED_LOAD, x)
+            ) / scale
         rows.append(row)
     rows.append(
         {"Element": "predicted"}
