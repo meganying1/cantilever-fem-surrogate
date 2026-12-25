@@ -6,7 +6,7 @@ geometry or loading changes?**
 The first 11 experiments compare Euler–Bernoulli beam theory with a cubic
 Hermite finite element solver. Experiments 12–18 use analytical labels to
 test regression and neural networks on uniform, tip-loaded cantilevers.
-Experiment 19 compares tip and distributed loads at equal total force.
+Experiments 19–20 compare tip and distributed loads at equal total force.
 The longer-term goal is to select the lightest feasible beam and check that
 the surrogate's choice satisfies the design limits.
 
@@ -45,8 +45,8 @@ source .venv/bin/activate
 python -m pip install -e ".[solver,data,experiments,dev]"
 ```
 
-This covers Experiments 01–15, plotting and the core tests. For Experiments
-16–18 and the neural network tests, also install the learning dependencies.
+This covers Experiments 01–15 and 19, plotting and the core tests. For Experiments
+16–18 and 20 and the neural network tests, also install the learning dependencies.
 
 ```sh
 python -m pip install -e ".[learning]"
@@ -61,7 +61,7 @@ and test CSVs under `data/`. Generated data stay local.
 | --- | --- | ---: | --- |
 | `python -m beam_design.dataset` | Rectangles under tip loads | 1,000 | 12–13, 16–18 |
 | `python -m beam_design.dataset --sections` | Nine section families under tip loads | 9,000 | 14–15 |
-| `python -m beam_design.dataset --loads` | Rectangles under both tip and uniform loads | 2,000 | 19 |
+| `python -m beam_design.dataset --loads` | Rectangles under both tip and uniform loads | 2,000 | 19–20 |
 
 The generators split beam designs 70/20/10. The paired dataset keeps both
 observations of each beam together. A tip load (`is_distributed=0`) and a
@@ -156,6 +156,11 @@ Each linked README gives the prediction, method, commands and results.
 log-linear regression with and without a load indicator. Both models learned
 which load produced the larger response. Only the log-linear model recovered
 the correct change in magnitude across all validation beams.
+
+[20_load_network](experiments/20_load_network/README.md) compares one shared
+network with separate networks for each load at the same depth. With equal
+updates per network, sharing increased mean uniform-load errors at all four
+depths. Tip-load results depended on the target and depth.
 
 ## Project structure
 
