@@ -1,29 +1,100 @@
-# Scientific ML for tapered beams
+# Cantilever beams from finite elements to machine learning
 
-**Can a surrogate pick the lightest beam that meets a deflection limit?**
+**How well can a surrogate predict deflection and peak stress when a beam's
+geometry or loading changes?**
 
-A low average prediction error can still hide a poor choice near a design limit. This study will compare finite elements, direct integration and learned estimates on the same geometries.
+The first 11 experiments compare Euler–Bernoulli beam theory with a cubic
+Hermite finite element solver. Experiments 12–18 use analytical labels to
+test regression and neural networks on uniform, tip-loaded cantilevers.
+The longer-term goal is to select the lightest feasible beam and check that
+the surrogate's choice satisfies the design limits.
+
+## Key findings
+
+- **Taper can move peak stress away from the clamp.** For a linearly tapered
+  rectangular beam under a tip load, the peak moves inward when
+  $r_b + 2r_h < 2$, where the ratios are tip width and height divided by
+  their respective root dimensions. [Experiment 09](experiments/09_taper_peak_threshold/README.md)
+  tested 25 cases across the boundary.
+- **The choice of inputs explains transfer across shapes.** A log-linear
+  model trained on 700 rectangles reproduced analytical labels to numerical
+  precision on 1,600 validation beams from eight other section families.
+  All nine families share the same response equations in length, inertia,
+  extreme fiber distance, force and Young's modulus. Raw regression averaged
+  5.67 mm of deflection error and 32.17 MPa of stress error on the same beams.
+  [Experiment 15](experiments/15_section_generalization/README.md) examines
+  which inputs fell outside the training data.
+- **The most accurate depth changed with length.** In
+  [Experiment 18](experiments/18_length_generalization/README.md), four hidden
+  layers gave the lowest mean neural network errors in the two shortest
+  intervals and three layers in the three longest. Each point averages three
+  runs. The accepted beam populations also change with length.
+
+![Peak stress location across the taper threshold](figures/09_taper_peak_threshold/peak_location_vs_taper.png)
+
+![Network errors by length interval and depth](figures/18_length_generalization/length_errors.png)
 
 ## Setup
 
-Use Python 3.12 or later. From the repository root on macOS or Linux, create a virtual environment once and activate it.
+Use Python 3.12 or later. From the repository root on macOS or Linux, run
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
+python -m pip install -e ".[solver,data,experiments,dev]"
 ```
 
-Optional dependencies are listed in [pyproject.toml](pyproject.toml). Install them with `python -m pip install -e ".[solver,learning]"` as needed.
+This covers Experiments 01–15, plotting and the core tests. For Experiments
+16–18 and the neural network tests, also install the learning dependencies.
+
+```sh
+python -m pip install -e ".[learning]"
+```
+
+## Datasets
+
+Run each command separately. Each writes a full CSV and training, validation
+and test CSVs under `data/`. Generated data stay local.
+
+| Command | Cases | Rows | Used by |
+| --- | --- | ---: | --- |
+| `python -m beam_design.dataset` | Rectangles under tip loads | 1,000 | 12–13, 16–18 |
+| `python -m beam_design.dataset --sections` | Nine section families under tip loads | 9,000 | 14–15 |
+| `python -m beam_design.dataset --loads` | Rectangles under both tip and uniform loads | 2,000 | Prepared for a future comparison |
+
+The generators split beam designs 70/20/10. The paired dataset keeps both
+observations of each beam together. A tip load (`is_distributed=0`) and a
+full-span uniform load (`is_distributed=1`) share the same total force
+$F$ in newtons. The uniform intensity is $F/L$ in N/m. Use the saved splits
+to compare directly with the original rectangular dataset.
+
+For models fitted to paired data, select the physical inputs with
+`feature_columns=FEATURE_COLUMNS` or include the load type with
+`feature_columns=[*FEATURE_COLUMNS, "is_distributed"]`. For log-linear
+regression, also pass `categorical_columns=["is_distributed"]` when using
+the indicator so its zero and one values stay unchanged.
+
+The models assume linear elasticity, small deflections and slender beams.
+The datasets require $L/h \ge 10$ and $\delta/L \le 0.1$. They report
+downward tip deflection in meters and peak bending stress magnitude in pascals.
+These filters do not check yielding.
 
 ## Experiments
 
-Install the experiment and solver dependencies once, then run any experiment
-from the project root as a module.
+After [setup](#setup), generate the relevant [dataset](#datasets) and run
+an experiment from the repository root. For example, to check transfer
+across section families, run
 
 ```sh
-python -m pip install -e ".[experiments,solver]"
-python -m experiments.<folder>.experiment
+python -m beam_design.dataset --sections
+python -m experiments.15_section_generalization.experiment
+python -m experiments.15_section_generalization.plot
 ```
+
+Each linked README gives the prediction, method, commands and results.
+
+<details>
+<summary>01–05 · Uniform beams and solver verification</summary>
 
 | Folder | Question |
 | --- | --- |
@@ -32,34 +103,71 @@ python -m experiments.<folder>.experiment
 | [`03_uniform_beam_fem`](experiments/03_uniform_beam_fem/README.md) | Does FEM reproduce the analytical results of experiment 01? |
 | [`04_cross_section_fem_check`](experiments/04_cross_section_fem_check/README.md) | Does FEM match the analytical results for every cross-section type? |
 | [`05_equal_area_sections`](experiments/05_equal_area_sections/README.md) | Which section shape is stiffest and strongest for the same area? |
+
+</details>
+
+<details>
+<summary>06–09 · Taper and peak stress</summary>
+
+| Folder | Question |
+| --- | --- |
 | [`06_tapered_beam`](experiments/06_tapered_beam/README.md) | How does tapering change deflection and where stress peaks? |
 | [`07_near_uniform_taper`](experiments/07_near_uniform_taper/README.md) | Do tapered-beam results approach uniform-beam ones as the taper vanishes? |
 | [`08_single_direction_taper`](experiments/08_single_direction_taper/README.md) | Does peak stress stay at the root when only width or only height tapers? |
 | [`09_taper_peak_threshold`](experiments/09_taper_peak_threshold/README.md) | At what taper ratios does peak stress leave the root? |
+
+</details>
+
+<details>
+<summary>10–11 · Distributed loading and FEM error</summary>
+
+| Folder | Question |
+| --- | --- |
 | [`10_distributed_load`](experiments/10_distributed_load/README.md) | How do moment, stress and deflection change under a distributed load? |
 | [`11_distributed_load_fem_error`](experiments/11_distributed_load_fem_error/README.md) | Where and how fast does FEM stress converge under a distributed load? |
+
+</details>
+
+<details>
+<summary>12–15 · Regression and section transfer</summary>
+
+| Folder | Question |
+| --- | --- |
 | [`12_log_linear_regression`](experiments/12_log_linear_regression/README.md) | Can regression recover the beam equations from the training data? |
 | [`13_raw_linear_regression`](experiments/13_raw_linear_regression/README.md) | How much do log transforms improve the linear baseline? |
+| [`14_multi_section_regression`](experiments/14_multi_section_regression/README.md) | Can one model describe all nine cross-sections? |
+| [`15_section_generalization`](experiments/15_section_generalization/README.md) | Does a model trained on rectangles transfer to other sections? |
 
-Each folder's README covers the method, prediction and results.
+</details>
+
+<details>
+<summary>16–18 · Neural networks and longer beams</summary>
+
+| Folder | Question |
+| --- | --- |
+| [`16_small_neural_network`](experiments/16_small_neural_network/README.md) | How does a one-layer network compare with regression on matched longer beams? |
+| [`17_network_depth`](experiments/17_network_depth/README.md) | Does adding hidden layers improve accuracy at fixed width? |
+| [`18_length_generalization`](experiments/18_length_generalization/README.md) | How does error change on independently sampled beams up to 2 m long? |
+
+</details>
 
 ## Project structure
 
-- `beam_design/` contains the Python package.
-- `beam_design/ml/` contains log-linear regression and per-target error metrics.
-- `tests/` is for unit tests.
-- `experiments/` and `notebooks/` are for experiments and exploratory analysis.
-- `docs/` and `figures/` are for methods and results.
+- [beam_design](beam_design/) contains section geometry, loads, solvers and dataset generation.
+- [beam_design/ml](beam_design/ml/) contains regression, neural networks, error metrics and feature coverage checks.
+- [experiments](experiments/) contains the numbered studies and shared plotting settings.
+- [figures](figures/) contains the generated plots referenced by the experiments.
 
 ## Tests
 
-The [workflow](.github/workflows/tests.yml) checks Python syntax, runs Ruff lint and format checks, and runs the test suite on pushes and pull requests. To run the same checks locally, install the solver and dev dependencies in the active environment.
+The [workflow](.github/workflows/tests.yml) runs the core suite and a separate
+CPU PyTorch suite. After installing the dependencies above, run
 
 ```sh
-python -m pip install -e ".[solver,dev]"
 ruff check .
 ruff format --check .
 python -m unittest discover -s tests -v
+python -m unittest discover -s tests/learning -v
 ```
 
 ## License
