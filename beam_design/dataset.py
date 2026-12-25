@@ -140,9 +140,30 @@ def _label(
 
 
 def add_distributed_loads(data: pd.DataFrame) -> pd.DataFrame:
-    """Pair each tip-loaded beam with a uniformly distributed load of equal total force."""
-    data_tip = data.copy().assign(is_distributed=0)
-    data_distributed = data.copy().assign(is_distributed=1)
+    """Pair each tip-loaded solid rectangle with a uniform load of equal total force."""
+    if "is_distributed" in data:
+        raise ValueError("Expected tip-load data without an is_distributed column.")
+    if "section" in data and not data["section"].eq("Rectangle").fillna(False).all():
+        raise ValueError("Distributed load generation requires solid rectangles.")
+    missing = set(RANGES).union(DERIVED_COLUMNS) - set(data.columns)
+    if missing:
+        raise ValueError(f"Missing rectangular beam columns: {sorted(missing)}")
+    if not (
+        np.allclose(
+            data.inertia_m4, data.width_m * data.height_m**3 / 12, rtol=1e-9, atol=0
+        )
+        and np.allclose(data.extreme_fiber_m, data.height_m / 2, rtol=1e-9, atol=0)
+    ):
+        raise ValueError("Section properties must match a solid rectangle.")
+
+    inputs = data[list(RANGES)].to_numpy(dtype=float, na_value=np.nan)
+    if not np.isfinite(inputs).all() or (inputs <= 0).any():
+        raise ValueError(
+            "Expected positive finite beam dimensions, total force and modulus."
+        )
+
+    data_tip = data.assign(is_distributed=0)
+    data_distributed = data.assign(is_distributed=1)
 
     peak_stresses = []
     tip_deflections = []

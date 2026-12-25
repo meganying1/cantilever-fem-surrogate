@@ -86,6 +86,29 @@ class DistributedLoadTests(unittest.TestCase):
             original.drop(columns=TARGET_COLUMNS).reset_index(drop=True),
         )
 
+    def test_rejects_invalid_total_force(self):
+        for force in (np.nan, np.inf, -1.0):
+            with self.subTest(force=force), self.assertRaisesRegex(ValueError, "force"):
+                add_distributed_loads(
+                    sample_uniform_rectangles(3).assign(force_n=force)
+                )
+
+    def test_rejects_repeated_expansion(self):
+        pairs = add_distributed_loads(sample_uniform_rectangles(3))
+        with self.assertRaisesRegex(ValueError, "is_distributed"):
+            add_distributed_loads(pairs)
+
+    def test_rejects_unsupported_sections_and_missing_dimensions(self):
+        beams = sample_uniform_rectangles(3)
+        for invalid in (
+            beams.assign(section="HollowRectangle"),
+            beams.assign(inertia_m4=beams.inertia_m4 * 0.8),
+            beams.assign(extreme_fiber_m=beams.height_m),
+            beams.drop(columns="width_m"),
+        ):
+            with self.assertRaisesRegex(ValueError, "rectang"):
+                add_distributed_loads(invalid)
+
     def test_uniform_load_matches_closed_forms(self):
         pairs = add_distributed_loads(sample_uniform_rectangles(20))
         uniform = pairs[pairs.is_distributed == 1]
