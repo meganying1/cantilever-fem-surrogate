@@ -3,6 +3,7 @@
 import pandas as pd
 
 from beam_design.dataset import FEATURE_COLUMNS, TARGET_COLUMNS
+from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.sections import coverage, evaluate, load_splits
 
 
@@ -28,10 +29,7 @@ def training_sets(training):
 
 def error_summary(actual, predicted):
     """Per-target errors in mm and MPa on matching validation rows."""
-    if not actual.index.equals(predicted.index) or not actual.columns.equals(
-        predicted.columns
-    ):
-        raise ValueError("Validation rows and targets must match.")
+    validate_predictions(actual, predicted)
     absolute = (actual - predicted).abs() * [1e3, 1e-6]
     return pd.DataFrame(
         {
@@ -50,12 +48,8 @@ def error_summary(actual, predicted):
 
 def coverage_metrics(actual, predicted, groups):
     """Compare physical and percentage errors using the same beams per region."""
-    if (
-        not actual.index.equals(predicted.index)
-        or not actual.index.equals(groups.index)
-        or not actual.columns.equals(predicted.columns)
-        or groups.isna().any()
-    ):
+    validate_predictions(actual, predicted)
+    if not actual.index.equals(groups.index) or groups.isna().any():
         raise ValueError("Targets, predictions and coverage groups must align.")
     if (actual == 0).any().any():
         raise ValueError("Percentage errors require nonzero targets.")
