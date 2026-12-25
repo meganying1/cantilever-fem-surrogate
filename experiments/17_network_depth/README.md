@@ -23,6 +23,7 @@ deflection and peak bending stress at the clamp. The output layer is linear.
 
 | Hidden layers | Architecture | Trainable parameters |
 | ---: | --- | ---: |
+| 1 | 5 → 32 → 2 | 258 |
 | 2 | 5 → 32 → 32 → 2 | 1,314 |
 | 3 | 5 → 32 → 32 → 32 → 2 | 2,370 |
 | 4 | 5 → 32 → 32 → 32 → 32 → 2 | 3,426 |
@@ -36,8 +37,8 @@ rectangular cantilevers with a downward tip load and analytical Euler–Bernoull
 labels. Use the same data seed (0), split seed (42), 700 training rows and
 200 validation rows. Leave all 100 test rows untouched.
 
-Use the one-layer result from Experiment 16 as a reference without refitting it.
-Train each new architecture with PyTorch seeds 0, 1 and 2. Use training statistics
+Refit the one-layer baseline from Experiment 16 alongside the deeper models.
+Train each architecture with PyTorch seeds 0, 1 and 2. Use training statistics
 to standardize inputs and targets, shuffled batches of 32, AdamW with learning
 rate 0.001 and weight decay 0.01, and MSE across both standardized targets.
 Compare the final epoch (200) for every run. Reusing seed numbers does not
@@ -64,7 +65,7 @@ or targets warrants reporting the tradeoff instead of picking a single winner.
 ## Run
 
 From the repository root with the same dependencies as Experiment 16, generate
-the splits if needed and run the nine fits.
+the splits if needed and run all 12 fits.
 
 ```sh
 python -m beam_design.dataset
@@ -73,9 +74,7 @@ python -m experiments.17_network_depth.experiment
 
 ## Results
 
-Mean MAE across three CPU runs per depth using PyTorch 2.5.0. The reference
-column uses the previously verified one-layer run from Experiment 16. Bold
-marks the lowest mean for each target and group.
+Mean MAE across three CPU runs per depth using PyTorch 2.5.1. Bold marks the lowest mean for each target and group.
 
 | Evaluation group | Target | 1 layer (reference) | 2 layers | 3 layers | 4 layers |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -88,12 +87,12 @@ marks the lowest mean for each target and group.
 
 ### Batch shuffling and reproducibility
 
-Two complete runs on the same CPU setup agreed on all 54 per-run MAEs at
-the printed precision (three depths × three seeds × three groups × two
+Two complete runs on the same CPU setup agreed on all 72 per-run MAEs at
+the printed precision (four depths × three seeds × three groups × two
 targets). The predicted difference between reruns did not appear.
 
 The training loader uses `shuffle=True`. The first two epochs had different
-row orders in all nine fits. A separate check using the same initialization
+row orders in the original nine fits at depths two through four. A separate check using the same initialization
 and data loaders reproduced those two orders when restarted with the same
 depth and seed. Each call to `torch.manual_seed(seed)` before model creation
 restarts the pseudorandom sequence. The order can change between epochs
@@ -147,8 +146,7 @@ Each blue dot is one run's mean absolute error in physical units. Orange
 diamonds average the three run MAEs. Some dots overlap. Compare heights
 within each panel because the vertical scales differ. The wider spread
 among runs for longer beams makes the mean rankings less conclusive.
-The one-layer points use the per-seed MAEs printed by Experiment 16, so
-regenerating this figure requires only the nine deeper fits. The largest
+All four depths use the per-seed MAEs from the same run. The largest
 drop in mean error occurred from one to two layers in all six panels.
 
 ## Interpretation

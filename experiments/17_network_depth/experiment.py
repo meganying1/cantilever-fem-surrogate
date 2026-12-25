@@ -19,26 +19,9 @@ from experiments.plotting import COLORS, plt, save, setup
 # Numbered experiment folders require a dynamic import. Reuse the exact paired
 # comparison from Experiment 16, which already reports the one-layer baseline.
 baseline = import_module("experiments.16_small_neural_network.experiment")
-DEPTHS = (2, 3, 4)
+DEPTHS = (1, 2, 3, 4)
 WIDTH = 32
 SEEDS = (0, 1, 2)
-
-# Experiment 16's printed per-seed MAEs (seeds 0, 1, 2), in physical units.
-# Use these only in the plot so the training loop still fits nine models.
-ONE_LAYER_MAE = {
-    "Validation": {
-        "Deflection (mm)": (3.4009, 3.2574, 3.2118),
-        "Stress (MPa)": (13.020, 12.460, 12.534),
-    },
-    "Interpolation": {
-        "Deflection (mm)": (2.3464, 2.3364, 2.1901),
-        "Stress (MPa)": (5.992, 6.2823, 5.8842),
-    },
-    "Extrapolation": {
-        "Deflection (mm)": (16.476, 16.616, 16.900),
-        "Stress (MPa)": (17.244, 14.963, 15.510),
-    },
-}
 
 
 def main():
@@ -98,16 +81,16 @@ def main():
 
     setup()
     plot_losses(histories)
-    plot_errors(errors.sort_index())
+    plot_errors(errors.sort_index(), groups)
 
 
 def plot_losses(histories):
     """Use identical axes and the seed ranges from Experiment 16."""
     fig, axes = plt.subplots(
-        1, len(DEPTHS), figsize=(11.5, 4.3), sharey=True, layout="constrained"
+        1, len(DEPTHS[1:]), figsize=(11.5, 4.3), sharey=True, layout="constrained"
     )
     fig.suptitle("Neural network learning curves by depth")
-    for ax, depth in zip(axes, DEPTHS, strict=True):
+    for ax, depth in zip(axes, DEPTHS[1:], strict=True):
         # Each run contributes training and validation histories in epoch order.
         runs = np.asarray(histories[depth])
         epochs = np.arange(1, runs.shape[-1] + 1)
@@ -157,19 +140,14 @@ def plot_losses(histories):
     save(fig, __file__, "learning_curves")
 
 
-def plot_errors(errors):
-    """Keep the three seeds at the same depth and distinguish the mean by shape."""
-    groups = {
-        "Validation": "Validation (200 beams)",
-        "Interpolation": "Interpolation (84 beams)",
-        "Extrapolation": "Extrapolation (84 beams)",
-    }
+def plot_errors(errors, groups):
+    """Compare each run with the mean across seeds at the same depth."""
     fig, axes = plt.subplots(
         2, 3, figsize=(11.5, 6.5), sharex=True, layout="constrained"
     )
     fig.suptitle("Prediction error by network depth")
-    for col, (group, title) in enumerate(groups.items()):
-        axes[0, col].set_title(title)
+    for col, (group, rows) in enumerate(groups.items()):
+        axes[0, col].set_title(f"{group} ({len(rows)} beams)")
         axes[1, col].set_xlabel("Hidden layers")
         for row, target in enumerate(errors.columns):
             ax = axes[row, col]
@@ -179,8 +157,6 @@ def plot_errors(errors):
                 .droplevel("Parameters")
                 .loc[list(DEPTHS)]
             )
-            values.loc[1] = ONE_LAYER_MAE[group][target]
-            values = values.sort_index()
             for seed in SEEDS:
                 ax.scatter(
                     values.index,
