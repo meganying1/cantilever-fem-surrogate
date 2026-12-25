@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from ._validation import require_positive_integer
-from .analytical import peak_bending_stress, tip_deflection
+from .analytical import bending_stress, tip_deflection
 from .geometry import Beam, Rectangle
 from .loads import DistributedLoad, TipLoad
 from .material import Material
@@ -130,7 +130,8 @@ def _label(
     section = Rectangle(width=width, height=height)
     beam = Beam(length=length, cross_section=section)
     load = TipLoad(force)
-    _, peak_stress = peak_bending_stress(beam, load)
+    # Both load cases peak at the clamp for a uniform section.
+    peak_stress = bending_stress(beam, load, 0.0)
     return (
         section.inertia,
         section.extreme_fiber_offset,
@@ -180,7 +181,7 @@ def add_distributed_loads(data: pd.DataFrame) -> pd.DataFrame:
         beam = Beam(length=length, cross_section=section)
         # Keep F in the dataset and use w = F/L in N/m for the uniform load.
         load = DistributedLoad(force / length)
-        _, peak_stress = peak_bending_stress(beam, load)
+        peak_stress = bending_stress(beam, load, 0.0)
 
         peak_stresses.append(abs(peak_stress))
         tip_deflections.append(
