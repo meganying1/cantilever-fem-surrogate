@@ -23,6 +23,12 @@ class DatasetTests(unittest.TestCase):
     def setUp(self):
         self.data = sample_uniform_rectangles(200, seed=1)
 
+    def test_targets_cannot_also_be_features(self):
+        with self.assertRaisesRegex(ValueError, "disjoint"):
+            features_and_targets(
+                self.data, feature_columns=["length_m", "peak_stress_pa"]
+            )
+
     def test_same_seed_gives_same_rows(self):
         pd.testing.assert_frame_equal(self.data, sample_uniform_rectangles(200, seed=1))
         self.assertFalse(self.data.equals(sample_uniform_rectangles(200, seed=2)))

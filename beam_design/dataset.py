@@ -49,6 +49,9 @@ def features_and_targets(
         feature_columns = FEATURE_COLUMNS
     if target_columns is None:
         target_columns = TARGET_COLUMNS
+    overlap = set(feature_columns).intersection(target_columns)
+    if overlap:
+        raise ValueError(f"Features and targets must be disjoint: {sorted(overlap)}")
     return data[feature_columns], data[target_columns]
 
 
