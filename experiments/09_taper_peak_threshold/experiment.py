@@ -38,7 +38,7 @@ import numpy as np
 from tabulate import tabulate
 
 from beam_design import analytical
-from beam_design.fem import bending_stress, solve_cantilever
+from beam_design.fem import solve_cantilever, stress_profile
 from beam_design.geometry import Rectangle, TaperedBeam
 from beam_design.loads import TipLoad
 from beam_design.material import Material
@@ -81,7 +81,7 @@ def fem_peak(beam: TaperedBeam) -> tuple[float, float]:
     """Return (x, stress) of the largest sampled FEM stress magnitude."""
     solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
     xs = np.linspace(0, LENGTH_M, FEM_SAMPLES + 1)
-    stresses = [bending_stress(beam, MATERIAL, solution, N_ELEMENTS, x) for x in xs]
+    stresses = stress_profile(beam, MATERIAL, solution, N_ELEMENTS, xs)
     i = int(np.argmax(np.abs(stresses)))
     return float(xs[i]), stresses[i]
 
