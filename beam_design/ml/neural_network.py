@@ -2,11 +2,13 @@
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 import torch
 from torch import Tensor, nn
 from torch.utils.data import DataLoader, TensorDataset
 
+from .._validation import require_positive, require_positive_integer
 from ..dataset import features_and_targets
 
 
@@ -21,6 +23,10 @@ class NeuralNetwork(nn.Module):
     ) -> None:
         super().__init__()
 
+        require_positive_integer("input_size", input_size)
+        require_positive_integer("output_size", output_size)
+        for width in hidden_sizes:
+            require_positive_integer("hidden width", width)
         sizes = (input_size, *hidden_sizes)
         self.linear_relu_stack = nn.Sequential()
 
@@ -51,12 +57,52 @@ class FittedNeuralNetwork:
     validation_losses: list[float]
 
 
+def _training_scales(data: pd.DataFrame) -> pd.Series:
+    scales = data.std(ddof=0)
+    # Rounding can give a constant column such as 0.3 a tiny nonzero deviation.
+    valid = (data.nunique() > 1) & np.isfinite(scales) & (scales > 0)
+    if not valid.all():
+        raise ValueError(
+            f"Expected varying, finite training values for {scales.index[~valid].tolist()}."
+        )
+    return scales
+
+
+def _standardize(
+    data: pd.DataFrame, means: pd.Series, scales: pd.Series
+) -> pd.DataFrame:
+    """Apply training statistics in the column order used to fit the model."""
+    if data.empty or not data.columns.is_unique:
+        raise ValueError("Expected nonempty data with unique columns.")
+    missing = means.index.difference(data.columns)
+    extra = data.columns.difference(means.index)
+    if len(missing) or len(extra):
+        raise ValueError(
+            f"Missing columns: {missing.tolist()}. Unexpected columns: {extra.tolist()}."
+        )
+    # PyTorch uses column positions once pandas labels are removed.
+    standardized = ((data.loc[:, means.index] - means) / scales).astype(np.float32)
+    if not np.isfinite(standardized.to_numpy(dtype=float, na_value=np.nan)).all():
+        raise ValueError("Standardized values must be finite.")
+    return standardized
+
+
 def _make_dataset(features: pd.DataFrame, targets: pd.DataFrame) -> TensorDataset:
     """Convert standardized rows into paired float32 tensors."""
     return TensorDataset(
         torch.tensor(features.to_numpy(), dtype=torch.float32),
         torch.tensor(targets.to_numpy(), dtype=torch.float32),
     )
+
+
+def _batch_loss(model: NeuralNetwork, features: Tensor, targets: Tensor) -> Tensor:
+    predictions = model(features)
+    if predictions.shape != targets.shape:
+        raise ValueError("Network predictions and targets must have identical shapes.")
+    loss = nn.functional.mse_loss(predictions, targets)
+    if not torch.isfinite(loss):
+        raise ValueError("Nonfinite loss. Check the inputs and learning rate.")
+    return loss
 
 
 def fit(
@@ -67,32 +113,43 @@ def fit(
     epochs: int,
     batch_size: int,
     learning_rate: float,
+    feature_columns: list[str] | None = None,
+    target_columns: list[str] | None = None,
 ) -> FittedNeuralNetwork:
     """Train a model using training rows and evaluate it on validation rows."""
-    training_features, training_targets = features_and_targets(training)
-    validation_features, validation_targets = features_and_targets(validation)
+    require_positive_integer("epochs", epochs)
+    require_positive_integer("batch_size", batch_size)
+    require_positive("learning_rate", learning_rate)
+    if feature_columns is None and any(
+        "is_distributed" in frame for frame in (training, validation)
+    ):
+        raise ValueError(
+            "Set feature_columns explicitly for load data to include or omit is_distributed."
+        )
+    training_features, training_targets = features_and_targets(
+        training, feature_columns=feature_columns, target_columns=target_columns
+    )
+    validation_features, validation_targets = features_and_targets(
+        validation, feature_columns=feature_columns, target_columns=target_columns
+    )
+    if model.linear_relu_stack[0].in_features != training_features.shape[1]:
+        raise ValueError("Network input size must match the selected features.")
+    if model.linear_relu_stack[-1].out_features != training_targets.shape[1]:
+        raise ValueError("Network output size must match the selected targets.")
 
     # Use training statistics for both splits so validation data cannot affect scaling.
     feature_means = training_features.mean()
-    feature_stds = training_features.std(ddof=0)
+    feature_stds = _training_scales(training_features)
     target_means = training_targets.mean()
-    target_stds = training_targets.std(ddof=0)
-
-    # Scale each target separately so stress in Pa doesn't dominate deflection in m
-    # when averaging squared errors.
-    training_features_standardized = (training_features - feature_means) / feature_stds
-    training_targets_standardized = (training_targets - target_means) / target_stds
-
-    validation_features_standardized = (
-        validation_features - feature_means
-    ) / feature_stds
-    validation_targets_standardized = (validation_targets - target_means) / target_stds
+    target_stds = _training_scales(training_targets)
 
     training_dataset = _make_dataset(
-        training_features_standardized, training_targets_standardized
+        _standardize(training_features, feature_means, feature_stds),
+        _standardize(training_targets, target_means, target_stds),
     )
     validation_dataset = _make_dataset(
-        validation_features_standardized, validation_targets_standardized
+        _standardize(validation_features, feature_means, feature_stds),
+        _standardize(validation_targets, target_means, target_stds),
     )
 
     training_dataloader = DataLoader(
@@ -102,7 +159,6 @@ def fit(
         validation_dataset, batch_size=batch_size, shuffle=False
     )
 
-    criterion = nn.MSELoss()
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
 
     training_losses = []
@@ -113,8 +169,7 @@ def fit(
         training_loss_sum = 0.0
 
         for batch_feature, batch_target in training_dataloader:
-            predictions = model(batch_feature)
-            loss = criterion(predictions, batch_target)
+            loss = _batch_loss(model, batch_feature, batch_target)
 
             # Gradients accumulate by default. Clear them before computing this batch's
             # gradients and updating the weights once for the batch.
@@ -135,8 +190,7 @@ def fit(
 
         with torch.no_grad():
             for batch_feature, batch_target in validation_dataloader:
-                predictions = model(batch_feature)
-                loss = criterion(predictions, batch_target)
+                loss = _batch_loss(model, batch_feature, batch_target)
                 validation_loss_sum += batch_feature.shape[0] * loss.item()
 
         validation_losses.append(validation_loss_sum / len(validation_dataset))
@@ -154,9 +208,9 @@ def fit(
 
 def predict(features: pd.DataFrame, fitted: FittedNeuralNetwork) -> pd.DataFrame:
     """Return predictions in physical units with the original row index."""
-    # Reuse the training feature statistics so inputs are in the coordinate
-    # system the model learned. Feature columns must follow the training order.
-    features_standardized = (features - fitted.feature_means) / fitted.feature_stds
+    features_standardized = _standardize(
+        features, fitted.feature_means, fitted.feature_stds
+    )
     features_tensor = torch.tensor(
         features_standardized.to_numpy(), dtype=torch.float32
     )
