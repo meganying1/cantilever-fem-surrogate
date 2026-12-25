@@ -55,9 +55,12 @@ def make_assembly(
     mesh: MeshLine1, beam: Beam | TaperedBeam, material: Material, load: Load
 ) -> tuple[csr_matrix, np.ndarray]:
     """Assemble the unconstrained system for a load, positive downward."""
-    basis = make_basis(mesh)
+    return _assemble(make_basis(mesh), beam, material, load)
+
+
+def _assemble(basis: Basis, beam: Beam | TaperedBeam, material: Material, load: Load):
     # EI varies along a tapered beam, so evaluate it at every quadrature point.
-    x = basis.global_coordinates().value[0]
+    x = basis.global_coordinates()[0]
     inertia = np.vectorize(lambda s: beam.section_at(s).inertia)(x)
     EI = material.youngs_modulus * inertia
 
@@ -71,7 +74,7 @@ def make_assembly(
         # f[i] = F Nᵢ(L), so only the tip displacement DOF receives F. A load on
         # the slope DOF would apply a moment.
         f = np.zeros(basis.N)
-        tip_node = np.argmax(mesh.p[0])
+        tip_node = np.argmax(basis.mesh.p[0])
         f[basis.nodal_dofs[0, tip_node]] = load.force_n
     elif isinstance(load, DistributedLoad):
         f = asm(line_load, basis, q=load.force_n_per_m)
@@ -86,7 +89,7 @@ def solve_cantilever(
     """Return the full Hermite vector of displacements (m) and slopes (rad)."""
     mesh = make_mesh(beam, n_elements)
     basis = make_basis(mesh)
-    K, f = make_assembly(mesh, beam, material, load)
+    K, f = _assemble(basis, beam, material, load)
 
     wall_node = np.argmin(mesh.p[0])
     # The wall node's column holds two indices: displacement in row 0 and slope
@@ -114,20 +117,32 @@ def bending_stress(
     The solution is the Hermite vector from solve_cantilever on n_elements.
     """
     require_position(x, beam.length)
-    basis = make_basis(make_mesh(beam, n_elements))
+    return float(stress_profile(beam, material, solution, n_elements, np.array([x]))[0])
 
-    # Find the element containing x, map x to reference coordinates, and sum each
-    # shape function's u″.
-    element = basis.mesh.element_finder(mapping=basis.mapping)(np.array([x]))
-    reference_x = basis.mapping.invF(np.array([[[x]]]), tind=element)
-    curvature = 0.0
-    for i in range(basis.Nbfun):
-        shape = basis.elem.gbasis(basis.mapping, reference_x, i, tind=element)[0]
-        curvature += (
-            solution[basis.element_dofs[i, element[0]]] * shape.hess[0, 0, 0, 0]
+
+def stress_profile(
+    beam: Beam | TaperedBeam,
+    material: Material,
+    solution: np.ndarray,
+    n_elements: int,
+    positions: np.ndarray | list[float],
+) -> np.ndarray:
+    """Recover signed extreme-fiber stresses in Pa at the requested positions."""
+    x = np.asarray(positions, dtype=float)
+    if x.ndim != 1 or not x.size or not ((x >= 0) & (x <= beam.length)).all():
+        raise ValueError("Expected a nonempty vector of positions along the beam.")
+    basis = make_basis(make_mesh(beam, n_elements))
+    if np.shape(solution) != (basis.N,):
+        raise ValueError(
+            f"Expected a solution of shape ({basis.N},) for {n_elements} elements."
         )
-    # With displacement positive downward, positive u″ stretches fibers above the
-    # neutral axis, so stress at height y above it is E * u″ * y.
-    return float(
-        material.youngs_modulus * curvature * beam.section_at(x).extreme_fiber_offset
-    )
+
+    # At interior nodes, use the element on the tip side. Curvature can jump.
+    elements = basis.mesh.element_finder(mapping=basis.mapping)(x)
+    reference = basis.mapping.invF(x[None, :, None], tind=elements)
+    curvature = np.zeros_like(x)
+    for i in range(basis.Nbfun):
+        shape = basis.elem.gbasis(basis.mapping, reference, i, tind=elements)[0]
+        curvature += solution[basis.element_dofs[i, elements]] * shape.hess[0, 0, :, 0]
+    offsets = np.array([beam.section_at(s).extreme_fiber_offset for s in x])
+    return material.youngs_modulus * curvature * offsets

@@ -6,7 +6,13 @@ import numpy as np
 
 from beam_design import analytical
 from beam_design.analytical import tip_deflection
-from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
+from beam_design.fem import (
+    bending_stress,
+    make_basis,
+    make_mesh,
+    solve_cantilever,
+    stress_profile,
+)
 from beam_design.geometry import Beam, Rectangle, TaperedBeam, TSection
 from beam_design.loads import DistributedLoad, TipLoad
 from beam_design.material import Material
@@ -111,6 +117,22 @@ class BendingStressTests(unittest.TestCase):
         self.beam = Beam(0.30, Rectangle(0.10, 0.010))
         self.material = Material(70e9)
         self.force_n = 10.0
+
+    def test_rejects_incompatible_solution_shape(self):
+        solution = solve_cantilever(self.beam, self.material, TipLoad(self.force_n), 4)
+        for count, values in ((2, solution), (8, solution), (4, solution[:, None])):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "shape"):
+                bending_stress(self.beam, self.material, values, count, 0.15)
+
+    def test_stress_profile_preserves_position_order_and_endpoints(self):
+        load = TipLoad(self.force_n)
+        solution = solve_cantilever(self.beam, self.material, load, 4)
+        positions = np.array([0.3, 0.075, 0.0, 0.075, 0.13])
+        original = positions.copy()
+        stresses = stress_profile(self.beam, self.material, solution, 4, positions)
+        expected = [analytical.bending_stress(self.beam, load, x) for x in original]
+        np.testing.assert_allclose(stresses, expected, rtol=1e-9, atol=1e-6)
+        np.testing.assert_array_equal(positions, original)
 
     def test_matches_analytical_along_span(self):
         # With 4 elements, these points hit the clamp, element midpoints,
