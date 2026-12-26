@@ -40,12 +40,22 @@ The primary comparison matches updates per network. Each load then gets half
 as many passes in the shared network. The second comparison matches passes
 per load and uses as many total updates as both separate networks together.
 
-Use the final epoch for each fit. Compute validation MAE in physical units
-for each load and target, then average over PyTorch seeds 0, 1 and 2.
+Each depth and seed uses three networks. The two separate networks train
+for 200 epochs each. The shared network trains once for 200 epochs.
+At the end of epoch 100, the callback computes validation predictions and
+records MAE for each load. Training continues with the same weights and
+optimizer, then the experiment scores the final model at epoch 200.
+The script checks that the halfway point matches one separate network's
+update count before training.
+
+Compute validation MAE in physical units for each load and target, then
+average over PyTorch seeds 0 through 9. The initial three runs showed
+some large differences between seeds, so I expanded the comparison to ten.
 Compare within each load because the uniform responses are smaller.
 A positive difference (shared MAE minus separate MAE) supports the prediction.
 Identical seed numbers do not guarantee identical initializations across
-input sizes. The two shared fits start from the same seed at each depth.
+input sizes. All runs use the same train and validation split, so the spread
+across seeds describes training variability on these particular designs.
 
 ## Reproduce
 
@@ -57,38 +67,48 @@ python -m beam_design.dataset --loads
 python -m experiments.20_load_network.experiment
 ```
 
-The script prints per-run errors, means, paired differences and the number
+The script prints per-run errors, means, mean paired differences and the number
 of seeds for which sharing increased MAE.
 
 ## Validation results
 
 Each cell shows **deflection MAE in mm / peak stress MAE in MPa**.
-The tip-only results reproduce Experiment 17 to the precision shown.
+The tip-only means over seeds 0–2 reproduce Experiment 17 to the precision
+reported there. The table below uses all ten seeds.
 
 | Hidden layers | Load | Separate | Shared, equal updates | Shared, equal epochs |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | Tip | 3.290 / 12.671 | 3.278 / 12.493 | 3.007 / 11.831 |
-| 1 | Uniform | 1.234 / 6.336 | 1.515 / 6.638 | 1.379 / 6.131 |
-| 2 | Tip | 2.664 / 11.039 | 2.834 / 11.228 | 2.611 / 10.234 |
-| 2 | Uniform | 0.999 / 5.519 | 1.206 / 5.844 | 1.143 / 5.430 |
-| 3 | Tip | 2.768 / 10.790 | 2.430 / 10.808 | 2.397 / 10.721 |
-| 3 | Uniform | 1.038 / 5.395 | 1.061 / 5.594 | 1.059 / 5.582 |
-| 4 | Tip | 2.698 / 10.458 | 2.578 / 10.853 | 2.470 / 10.821 |
-| 4 | Uniform | 1.012 / 5.229 | 1.100 / 5.723 | 1.057 / 5.570 |
+| 1 | Tip | 3.191 / 12.675 | 3.317 / 12.758 | 3.052 / 11.959 |
+| 1 | Uniform | 1.197 / 6.337 | 1.513 / 6.831 | 1.404 / 6.327 |
+| 2 | Tip | 2.630 / 10.857 | 2.711 / 10.868 | 2.557 / 10.408 |
+| 2 | Uniform | 0.986 / 5.429 | 1.144 / 5.679 | 1.109 / 5.608 |
+| 3 | Tip | 2.670 / 10.722 | 2.410 / 10.490 | 2.469 / 10.341 |
+| 3 | Uniform | 1.001 / 5.361 | 1.042 / 5.499 | 1.089 / 5.428 |
+| 4 | Tip | 2.722 / 10.711 | 2.717 / 10.678 | 2.639 / 10.592 |
+| 4 | Uniform | 1.021 / 5.355 | 1.123 / 5.481 | 1.089 / 5.457 |
 
 ### Did sharing hurt accuracy?
 
-**Partly.** With 4,400 updates per network, sharing increased mean MAE in
-12 of 16 depth, load and target comparisons. All eight uniform-load means
-increased. For tip loading, only the two-layer network got worse on both
-targets. At three layers, tip deflection MAE fell by 0.338 mm across the
-seed average and improved in all three runs.
+**Equal updates.** The results partly support my prediction.
+Sharing increased 12 of 16 mean errors across depth, load and target.
+All eight uniform-load means increased. For example, at one layer the
+uniform stress MAE rose by 0.493 MPa, with higher error in all ten seeds.
+For tip loads, both means increased at one and two layers and decreased at
+three and four. At three layers, tip deflection MAE fell from 2.670 to
+2.410 mm, a change of −0.260 mm. Nine of ten seeds improved.
 
-**Training budget changed the answer.** At 200 epochs, only 7 of 16 means
-increased. Tip deflection improved for all 12 depth and seed combinations,
-while mean uniform deflection error remained higher at every depth. At two
-layers, tip stress MAE went from 11.039 MPa with a separate network to
-11.228 MPa with equal updates and 10.234 MPa with equal epochs.
+**Equal epochs.** Sharing increased 7 of 16 means, all under
+uniform loading. Both tip-load means improved at every depth. The only
+uniform-load improvement was a 0.010 MPa drop in one-layer stress MAE.
+Giving the shared network more updates did not consistently close the
+uniform-load gap.
+
+**Seed variation matters.** At two layers and equal updates, mean tip
+stress MAE rose by 0.011 MPa even though only three seeds got worse.
+At four layers, tip deflection changed by just −0.005 mm on average,
+with five seeds on either side of zero. The counts summarize comparisons
+on the same beams and include both outputs of each network. They are
+descriptive, and small differences can change sign across runs.
 
 ### Why can the two loads behave differently?
 
@@ -106,7 +126,5 @@ times as much squared error after shared scaling. This may help explain
 the uneven tradeoff. The comparison cannot isolate scaling, capacity or
 optimization as the cause.
 
-The table averages only three seeds. For example, at three layers and
-equal updates, uniform deflection MAE increased by 0.023 mm on average
-but increased in only one run. These results describe two known load
-patterns on new beams. They do not test an unseen load distribution.
+These results describe two known load patterns on new beams. They do
+not test an unseen load distribution.

@@ -13,40 +13,17 @@ from beam_design.ml.evaluation import regression_metrics
 loads = import_module("experiments.19_load_regression.experiment")
 BATCH_SIZE = 32
 DEPTHS = (1, 2, 3, 4)
-SEEDS = (0, 1, 2)
+SEEDS = tuple(range(10))
 LOADS = ("Tip", "Uniform")
 METRICS = ["Deflection (mm)", "Stress (MPa)"]
 
 
 def score_run(training, validation, depth, seed, *, epochs):
-    """Compare each specialist with both shared fits on its own validation rows."""
+    """Compare each specialist with the shared network at two training budgets."""
     records = []
-    for flag, name, count in (
-        (0, "Separate", epochs),
-        (1, "Separate", epochs),
-        (None, "Shared, equal updates", epochs // 2),
-        (None, "Shared, equal epochs", epochs),
-    ):
-        if flag is None:
-            train, valid = training, validation
-            columns = [*FEATURE_COLUMNS, loads.FLAG]
-        else:
-            train = training[training[loads.FLAG] == flag]
-            valid = validation[validation[loads.FLAG] == flag]
-            columns = FEATURE_COLUMNS
 
-        torch.manual_seed(seed)
-        model = nn.NeuralNetwork(len(columns), len(TARGET_COLUMNS), (32,) * depth)
-        fitted = nn.fit(
-            model,
-            train,
-            valid,
-            epochs=count,
-            batch_size=BATCH_SIZE,
-            learning_rate=0.001,
-            feature_columns=columns,
-        )
-        predictions = nn.predict(valid[columns], fitted)
+    def record_errors(valid, fitted, name):
+        predictions = nn.predict(valid[fitted.feature_means.index], fitted)
         for load, rows in valid.groupby(loads.FLAG):
             metrics = regression_metrics(
                 rows[TARGET_COLUMNS], predictions.loc[rows.index]
@@ -62,6 +39,34 @@ def score_run(training, validation, depth, seed, *, epochs):
                     mae.peak_stress_pa,
                 )
             )
+
+    def on_epoch_end(epoch: int, fitted: nn.FittedNeuralNetwork) -> None:
+        if epoch == epochs // 2:
+            record_errors(validation, fitted, "Shared, equal updates")
+
+    for flag in (0, 1, None):
+        if flag is None:
+            train, valid = training, validation
+            columns = [*FEATURE_COLUMNS, loads.FLAG]
+        else:
+            train = training[training[loads.FLAG] == flag]
+            valid = validation[validation[loads.FLAG] == flag]
+            columns = FEATURE_COLUMNS
+
+        torch.manual_seed(seed)
+        model = nn.NeuralNetwork(len(columns), len(TARGET_COLUMNS), (32,) * depth)
+        fitted = nn.fit(
+            model,
+            train,
+            valid,
+            epochs=epochs,
+            batch_size=BATCH_SIZE,
+            learning_rate=0.001,
+            feature_columns=columns,
+            on_epoch_end=on_epoch_end if flag is None else None,
+        )
+        name = "Shared, equal epochs" if flag is None else "Separate"
+        record_errors(valid, fitted, name)
     return records
 
 

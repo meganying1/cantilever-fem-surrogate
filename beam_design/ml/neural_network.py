@@ -1,5 +1,6 @@
 """Neural network surrogate for cantilever tip deflection and peak stress."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -115,8 +116,9 @@ def fit(
     learning_rate: float,
     feature_columns: list[str] | None = None,
     target_columns: list[str] | None = None,
+    on_epoch_end: Callable[[int, FittedNeuralNetwork], None] | None = None,
 ) -> FittedNeuralNetwork:
-    """Train a model using training rows and evaluate it on validation rows."""
+    """Train and validate, optionally observing the live fit after each 1-based epoch."""
     require_positive_integer("epochs", epochs)
     require_positive_integer("batch_size", batch_size)
     require_positive("learning_rate", learning_rate)
@@ -164,7 +166,17 @@ def fit(
     training_losses = []
     validation_losses = []
 
-    for _ in range(epochs):
+    fitted = FittedNeuralNetwork(
+        model=model,
+        feature_means=feature_means,
+        feature_stds=feature_stds,
+        target_means=target_means,
+        target_stds=target_stds,
+        training_losses=training_losses,
+        validation_losses=validation_losses,
+    )
+
+    for epoch in range(1, epochs + 1):
         model.train()
         training_loss_sum = 0.0
 
@@ -195,15 +207,10 @@ def fit(
 
         validation_losses.append(validation_loss_sum / len(validation_dataset))
 
-    return FittedNeuralNetwork(
-        model=model,
-        feature_means=feature_means,
-        feature_stds=feature_stds,
-        target_means=target_means,
-        target_stds=target_stds,
-        training_losses=training_losses,
-        validation_losses=validation_losses,
-    )
+        if on_epoch_end is not None:
+            on_epoch_end(epoch, fitted)
+
+    return fitted
 
 
 def predict(features: pd.DataFrame, fitted: FittedNeuralNetwork) -> pd.DataFrame:
