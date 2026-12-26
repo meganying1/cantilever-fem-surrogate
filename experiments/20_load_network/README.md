@@ -68,7 +68,7 @@ python -m experiments.20_load_network.experiment
 ```
 
 The script prints per-run errors, means, mean paired differences and the number
-of seeds for which sharing increased MAE.
+of seeds for which sharing increased MAE. It also regenerates both figures below.
 
 ## Validation results
 
@@ -89,7 +89,18 @@ reported there. The table below uses all ten seeds.
 
 ### Did sharing hurt accuracy?
 
-**Equal updates.** The results partly support my prediction.
+![Shared minus separate validation MAE by depth and load type](../../figures/20_load_network/sharing_effect.png)
+
+For each seed, subtract the separate network’s MAE from the shared network’s
+MAE at the same depth and load. Each dot shows the mean of those ten
+differences. A dot above the dashed line means sharing increased average
+error. A dot below it means sharing improved accuracy.
+
+The bars extend one sample standard deviation above and below each mean.
+They show how much the effect varied across seeds. They are not confidence
+intervals for the mean.
+
+**Equal updates (blue).** The results partly support my prediction.
 Sharing increased 12 of 16 mean errors across depth, load and target.
 All eight uniform-load means increased. For example, at one layer the
 uniform stress MAE rose by 0.493 MPa, with higher error in all ten seeds.
@@ -97,7 +108,7 @@ For tip loads, both means increased at one and two layers and decreased at
 three and four. At three layers, tip deflection MAE fell from 2.670 to
 2.410 mm, a change of −0.260 mm. Nine of ten seeds improved.
 
-**Equal epochs.** Sharing increased 7 of 16 means, all under
+**Equal epochs (orange).** Sharing increased 7 of 16 means, all under
 uniform loading. Both tip-load means improved at every depth. The only
 uniform-load improvement was a 0.010 MPa drop in one-layer stress MAE.
 Giving the shared network more updates did not consistently close the
@@ -106,9 +117,47 @@ uniform-load gap.
 **Seed variation matters.** At two layers and equal updates, mean tip
 stress MAE rose by 0.011 MPa even though only three seeds got worse.
 At four layers, tip deflection changed by just −0.005 mm on average,
-with five seeds on either side of zero. The counts summarize comparisons
-on the same beams and include both outputs of each network. They are
-descriptive, and small differences can change sign across runs.
+with five seeds on either side of zero.
+
+To check how much a single run influenced the result, I left out each
+seed in turn and averaged the other nine paired differences. With equal
+updates, all eight uniform-load means stayed positive in every check.
+For tip deflection, the three-layer improvement also persisted (−0.294 to
+−0.232 mm). At four layers the range crossed zero (−0.104 to +0.094 mm),
+so the apparent improvement depended on which seeds were included.
+These ranges describe sensitivity to training randomness on one fixed
+validation set.
+
+### Does the three-layer network show signs of overfitting?
+
+At three layers, mean deflection MAE rose for both loads from epoch 100
+to 200. I chose this depth after seeing the results to investigate whether
+the shared network continued to improve on the training beams.
+
+![Training and validation loss by load for the three-layer shared network](../../figures/20_load_network/learning_curves.png)
+
+The blue and orange curves show mean training and validation loss across
+ten seeds. At each epoch's end, evaluate both splits with the same fixed
+weights. For each target, divide the prediction error by its standard
+deviation across all 1,400 shared training rows, then square it. Average
+over the two targets and the beams within each load and split. The panels
+use different vertical ranges to make the smaller uniform-load changes
+visible. Both use the same training statistics.
+
+The dashed line marks 4,400 updates. Dots mark the two comparison epochs.
+
+| Load | Training MSE, 100 → 200 | Validation MSE, 100 → 200 | Seeds with higher validation MSE |
+| --- | ---: | ---: | ---: |
+| Tip | 0.3440 → 0.2636 | 0.5538 → 0.5827 | 8/10 |
+| Uniform | 0.0697 → 0.0570 | 0.1193 → 0.1276 | 9/10 |
+
+Training loss kept falling while validation loss flattened and then rose
+slightly for both loads. The same pattern holds when comparing averages
+over epochs 81–100 and 181–200. This is consistent with mild overfitting
+on both loads. The curves do not establish that one load gained at the
+other's expense. They combine both targets, so they cannot explain every
+change in physical MAE. For example, tip stress MAE improved from 10.490
+to 10.341 MPa even as combined tip validation MSE rose.
 
 ### Why can the two loads behave differently?
 

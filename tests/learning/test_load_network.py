@@ -3,6 +3,7 @@ from importlib import import_module
 from unittest.mock import patch
 
 import numpy as np
+import pandas as pd
 import torch
 
 from beam_design.dataset import (
@@ -73,6 +74,48 @@ class LoadNetworkTests(unittest.TestCase):
                 ]
                 np.testing.assert_allclose(actual.iloc[0], expected)
 
+    def test_learning_curves_use_shared_scales_and_epoch_end_weights(self):
+        history = []
+        with patch.object(
+            experiment.nn, "predict", wraps=experiment.nn.predict
+        ) as predict:
+            experiment.evaluate(
+                self.training,
+                self.validation,
+                depths=(3,),
+                seeds=(0,),
+                epochs=2,
+                history=history,
+            )
+        self.assertEqual(len(history), 8)
+        fitted = predict.call_args.args[1]
+        targets = fitted.target_stds.index
+        self.assertEqual(len(fitted.validation_losses), 2)
+        for epoch in (1, 2):
+            valid = [
+                mse
+                for _, step, _, split, mse in history
+                if step == epoch and split == "Validation"
+            ]
+            self.assertAlmostEqual(
+                np.mean(valid), fitted.validation_losses[epoch - 1], places=5
+            )
+        for split, data in (
+            ("Training", self.training),
+            ("Validation", self.validation),
+        ):
+            pred = experiment.nn.predict(data[fitted.feature_means.index], fitted)
+            scales = self.training[targets].std(ddof=0)
+            squared = ((pred - data[targets]) / scales) ** 2
+            for flag, load in enumerate(experiment.LOADS):
+                expected = squared[data.is_distributed == flag].to_numpy().mean()
+                actual = [
+                    mse
+                    for _, step, name, group, mse in history
+                    if (step, name, group) == (2, load, split)
+                ]
+                np.testing.assert_allclose(actual, [expected])
+
     def test_rejects_leakage_and_incomplete_pairs(self):
         for invalid in (self.training, self.validation.iloc[1:]):
             with self.assertRaises(ValueError):
@@ -82,3 +125,45 @@ class LoadNetworkTests(unittest.TestCase):
         small = add_distributed_loads(sample_uniform_rectangles(12))
         with self.assertRaisesRegex(ValueError, "update count"):
             experiment.evaluate(small, self.validation)
+
+    def test_paired_differences_match_seeds_after_shuffling(self):
+        errors = pd.DataFrame(
+            [
+                (1, 0, "Tip", experiment.SEPARATE, 1, 5),
+                (1, 1, "Tip", experiment.SHARED_EQUAL_UPDATES, 7, 8),
+                (1, 0, "Tip", experiment.SHARED_EQUAL_EPOCHS, 0.5, 4),
+                (1, 1, "Tip", experiment.SEPARATE, 6, 10),
+                (1, 1, "Tip", experiment.SHARED_EQUAL_EPOCHS, 4, 13),
+                (1, 0, "Tip", experiment.SHARED_EQUAL_UPDATES, 3, 6),
+            ],
+            columns=["Depth", "Seed", "Load", "Model", *experiment.METRICS],
+        )
+        delta = experiment.paired_differences(errors, seeds=(0, 1))
+        np.testing.assert_allclose(
+            delta[experiment.SHARED_EQUAL_UPDATES], [[2, 1], [1, -2]]
+        )
+        np.testing.assert_allclose(
+            delta[experiment.SHARED_EQUAL_EPOCHS], [[-0.5, -1], [-2, 3]]
+        )
+        with self.assertRaisesRegex(ValueError, "all three"):
+            experiment.paired_differences(errors.iloc[1:], seeds=(0, 1))
+
+    def test_rejects_missing_seed_even_when_all_three_scores_are_absent(self):
+        index = pd.MultiIndex.from_product(
+            [
+                [1],
+                ["Tip", "Uniform"],
+                [0, 1],
+                [
+                    experiment.SEPARATE,
+                    experiment.SHARED_EQUAL_UPDATES,
+                    experiment.SHARED_EQUAL_EPOCHS,
+                ],
+            ],
+            names=["Depth", "Load", "Seed", "Model"],
+        )
+        errors = index.to_frame(index=False)
+        errors[experiment.METRICS] = 1.0
+        incomplete = errors[(errors.Load == "Tip") | (errors.Seed == 0)]
+        with self.assertRaisesRegex(ValueError, r"Uniform.*Missing \[1\]"):
+            experiment.paired_differences(incomplete, seeds=(0, 1))
