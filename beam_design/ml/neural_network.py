@@ -61,6 +61,30 @@ class FittedNeuralNetwork:
     best_epoch: int | None = None
 
 
+@dataclass
+class EarlyStopping:
+    patience: int
+    min_delta: float = 0.0
+    best_loss: float = float("inf")
+    best_epoch: int = 0
+    patience_reference: float = float("inf")
+    epochs_without_improvement: int = 0
+
+    def update(self, epoch: int, validation_loss: float) -> bool:
+        """Update early stopping state and return whether training should stop."""
+        if validation_loss < self.best_loss:
+            self.best_loss = validation_loss
+            self.best_epoch = epoch
+
+        # Compare with the last reset so small gains can accumulate across epochs.
+        if self.patience_reference - validation_loss > self.min_delta:
+            self.epochs_without_improvement = 0
+            self.patience_reference = validation_loss
+        else:
+            self.epochs_without_improvement += 1
+        return self.epochs_without_improvement >= self.patience
+
+
 def _training_scales(data: pd.DataFrame) -> pd.Series:
     scales = data.std(ddof=0)
     # Rounding can give a constant column such as 0.3 a tiny nonzero deviation.
@@ -191,10 +215,12 @@ def fit(
         validation_losses=validation_losses,
     )
 
-    best_loss = float("inf")
     best_weights = None
-    patience_reference = float("inf")
-    epochs_without_improvement = 0
+    early_stopping = (
+        EarlyStopping(patience=patience, min_delta=min_delta)
+        if patience is not None
+        else None
+    )
 
     for epoch in range(1, epochs + 1):
         model.train()
@@ -228,24 +254,19 @@ def fit(
         validation_loss = validation_loss_sum / len(validation_dataset)
         validation_losses.append(validation_loss)
 
-        if patience is not None:
-            if validation_loss < best_loss:
-                best_loss = validation_loss
+        should_stop = False
+
+        if early_stopping is not None:
+            should_stop = early_stopping.update(epoch, validation_loss)
+            if epoch == early_stopping.best_epoch:
                 # state_dict() shares tensor storage with the model until copied.
                 best_weights = deepcopy(model.state_dict())
                 fitted.best_epoch = epoch
 
-            # Small improvements can accumulate across epochs before resetting patience.
-            if validation_loss < patience_reference - min_delta:
-                patience_reference = validation_loss
-                epochs_without_improvement = 0
-            else:
-                epochs_without_improvement += 1
-
         if on_epoch_end is not None:
             on_epoch_end(epoch, fitted)
 
-        if patience is not None and epochs_without_improvement >= patience:
+        if should_stop:
             break
 
     if best_weights is not None:
