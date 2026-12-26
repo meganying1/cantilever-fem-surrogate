@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -10,6 +11,7 @@ from beam_design.dataset import (
     add_distributed_loads,
     sample_uniform_rectangles,
 )
+from beam_design.ml import neural_network
 from beam_design.ml.neural_network import NeuralNetwork, fit, predict
 
 
@@ -30,6 +32,62 @@ class NeuralNetworkTests(unittest.TestCase):
             batch_size=4,
             learning_rate=0.001,
         )
+
+    def fit_with_losses(self, losses, *, patience=None, min_delta=0.0):
+        validation = iter(losses)
+        batch_loss = neural_network._batch_loss
+        snapshots = {}
+
+        def controlled_loss(model, features, targets):
+            if model.training:
+                return batch_loss(model, features, targets)
+            return torch.tensor(next(validation), dtype=torch.float64)
+
+        def capture(epoch, fitted):
+            snapshots[epoch] = predict(self.features, fitted)
+
+        with patch.object(neural_network, "_batch_loss", controlled_loss):
+            fitted = fit(
+                self.model,
+                self.training,
+                self.validation,
+                epochs=len(losses),
+                # Keep validation in one batch so each epoch consumes one scripted loss.
+                batch_size=len(self.training),
+                learning_rate=0.001,
+                patience=patience,
+                min_delta=min_delta,
+                on_epoch_end=capture,
+            )
+        return fitted, snapshots
+
+    def test_patience_resets_and_restores_best_epoch(self):
+        losses = [0.50, 0.45, 0.46, 0.47, 0.44, 0.45, 0.46, 0.48, 0.40]
+        fitted, snapshots = self.fit_with_losses(losses, patience=3)
+        self.assertEqual(fitted.best_epoch, 5)
+        self.assertEqual(fitted.validation_losses, losses[:8])
+        self.assertEqual(len(fitted.training_losses), 8)
+        self.assertEqual(list(snapshots), list(range(1, 9)))
+        self.assertFalse(snapshots[5].equals(snapshots[8]))
+        pd.testing.assert_frame_equal(predict(self.features, fitted), snapshots[5])
+
+    def test_min_delta_is_strict_but_small_improvements_are_saved(self):
+        fitted, snapshots = self.fit_with_losses(
+            [1.0, 0.9375, 0.875, 0.5], patience=2, min_delta=0.125
+        )
+        self.assertEqual(fitted.best_epoch, 3)
+        self.assertEqual(len(snapshots), 3)
+        pd.testing.assert_frame_equal(predict(self.features, fitted), snapshots[3])
+
+    def test_restore_best_at_epoch_limit(self):
+        fitted, snapshots = self.fit_with_losses([0.4, 0.4, 0.5], patience=4)
+        self.assertEqual(fitted.best_epoch, 1)
+        pd.testing.assert_frame_equal(predict(self.features, fitted), snapshots[1])
+
+    def test_default_keeps_last_epoch(self):
+        fitted, snapshots = self.fit_with_losses([0.4, 0.5, 0.6])
+        self.assertIsNone(fitted.best_epoch)
+        pd.testing.assert_frame_equal(predict(self.features, fitted), snapshots[3])
 
     def test_architecture(self):
         self.assertEqual(self.model(torch.zeros(3, 5)).shape, (3, 2))
@@ -125,6 +183,11 @@ class NeuralNetworkTests(unittest.TestCase):
 
     def test_invalid_training_settings(self):
         for name, value in (
+            ("patience", 0),
+            ("patience", -1),
+            ("min_delta", -0.1),
+            ("min_delta", float("inf")),
+            ("min_delta", float("nan")),
             ("epochs", 0),
             ("epochs", -1),
             ("batch_size", 0),

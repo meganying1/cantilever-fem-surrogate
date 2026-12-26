@@ -1,7 +1,9 @@
 """Neural network surrogate for cantilever tip deflection and peak stress."""
 
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
+from math import isfinite
 
 import numpy as np
 import pandas as pd
@@ -56,6 +58,7 @@ class FittedNeuralNetwork:
     target_stds: pd.Series
     training_losses: list[float]
     validation_losses: list[float]
+    best_epoch: int | None = None
 
 
 def _training_scales(data: pd.DataFrame) -> pd.Series:
@@ -116,12 +119,24 @@ def fit(
     learning_rate: float,
     feature_columns: list[str] | None = None,
     target_columns: list[str] | None = None,
+    patience: int | None = None,
+    min_delta: float = 0.0,
     on_epoch_end: Callable[[int, FittedNeuralNetwork], None] | None = None,
 ) -> FittedNeuralNetwork:
-    """Train and validate, optionally observing the live fit after each 1-based epoch."""
+    """Train for up to epochs passes, observing the live fit after each 1-based epoch.
+
+    With patience=None, keep the final weights. Otherwise stop after patience
+    epochs without a validation MSE drop greater than min_delta relative to
+    the last patience reset. Restore the lowest-loss weights even if training
+    reaches the epoch limit. Histories include every completed epoch.
+    """
     require_positive_integer("epochs", epochs)
     require_positive_integer("batch_size", batch_size)
     require_positive("learning_rate", learning_rate)
+    if patience is not None:
+        require_positive_integer("patience", patience)
+    if not isfinite(min_delta) or min_delta < 0:
+        raise ValueError("min_delta must be finite and nonnegative")
     if feature_columns is None and any(
         "is_distributed" in frame for frame in (training, validation)
     ):
@@ -176,6 +191,11 @@ def fit(
         validation_losses=validation_losses,
     )
 
+    best_loss = float("inf")
+    best_weights = None
+    patience_reference = float("inf")
+    epochs_without_improvement = 0
+
     for epoch in range(1, epochs + 1):
         model.train()
         training_loss_sum = 0.0
@@ -205,11 +225,31 @@ def fit(
                 loss = _batch_loss(model, batch_feature, batch_target)
                 validation_loss_sum += batch_feature.shape[0] * loss.item()
 
-        validation_losses.append(validation_loss_sum / len(validation_dataset))
+        validation_loss = validation_loss_sum / len(validation_dataset)
+        validation_losses.append(validation_loss)
+
+        if patience is not None:
+            if validation_loss < best_loss:
+                best_loss = validation_loss
+                # state_dict() shares tensor storage with the model until copied.
+                best_weights = deepcopy(model.state_dict())
+                fitted.best_epoch = epoch
+
+            # Small improvements can accumulate across epochs before resetting patience.
+            if validation_loss < patience_reference - min_delta:
+                patience_reference = validation_loss
+                epochs_without_improvement = 0
+            else:
+                epochs_without_improvement += 1
 
         if on_epoch_end is not None:
             on_epoch_end(epoch, fitted)
 
+        if patience is not None and epochs_without_improvement >= patience:
+            break
+
+    if best_weights is not None:
+        model.load_state_dict(best_weights)
     return fitted
 
 
