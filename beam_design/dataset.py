@@ -23,6 +23,8 @@ RANGES = {
     "youngs_modulus_pa": (10e9, 200e9),
 }
 MIN_SLENDERNESS = 10  # length / height
+# TODO: Compare linear and geometrically nonlinear tip deflections across
+# deflection-to-length ratios to choose this cutoff based on prediction error.
 MAX_DEFLECTION_RATIO = 0.1  # tip deflection / length
 TARGET_COLUMNS = ["tip_deflection_m", "peak_stress_pa"]
 DERIVED_COLUMNS = ["inertia_m4", "extreme_fiber_m", *TARGET_COLUMNS]
