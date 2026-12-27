@@ -45,7 +45,7 @@ source .venv/bin/activate
 python -m pip install -e ".[solver,data,experiments,dev]"
 ```
 
-This covers Experiments 01–15 and 19, plotting and the core tests. For Experiments
+This covers Experiments 01–15, 19 and 22, plotting and the core tests. For Experiments
 16–18, 20–21 and the neural network tests, also install the learning dependencies.
 
 ```sh
@@ -60,7 +60,7 @@ and test CSVs under `data/`. Generated data stay local.
 | Command | Cases | Rows | Used by |
 | --- | --- | ---: | --- |
 | `python -m beam_design.dataset` | Rectangles under tip loads | 1,000 | 12–13, 16–18 |
-| `python -m beam_design.dataset --sections` | Nine section families under tip loads | 9,000 | 14–15 |
+| `python -m beam_design.dataset --sections` | Nine section families under tip loads | 9,000 | 14–15, 22 |
 | `python -m beam_design.dataset --loads` | Rectangles under both tip and uniform loads | 2,000 | 19–21 |
 
 The generators split beam designs 70/20/10. The paired dataset keeps both
@@ -166,6 +166,10 @@ depths. Tip-load results depended on the target and depth.
 settings on the same ten training histories. Patience 20 would save 42.75%
 of epochs with mean validation MSE 0.84% above the full-run minimum averaged
 across seeds.
+
+[22_section_features](experiments/22_section_features/README.md) compares
+section properties, dimensions alone and dimensions with a shape indicator
+for solid rectangles and circles.
 
 ## Project structure
 
