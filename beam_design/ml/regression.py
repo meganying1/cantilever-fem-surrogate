@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from ..dataset import features_and_targets
+from .preprocessing import positive_log
 
 
 @dataclass
@@ -14,15 +15,6 @@ class FittedRegression:
     weights: pd.DataFrame
     categorical_columns: tuple[str, ...]
     log_linear: bool
-
-
-def _positive_log(values: pd.DataFrame) -> pd.DataFrame:
-    valid = (np.isfinite(values) & (values > 0)).fillna(False).all()
-    if not valid.all():
-        invalid = ", ".join(valid.index[~valid])
-        raise ValueError(f"Logarithms require finite positive values in {invalid}.")
-    # NumPy ufuncs preserve pandas labels through DataFrame.__array_ufunc__.
-    return cast(pd.DataFrame, np.log(values))
 
 
 def design_matrix(
@@ -36,7 +28,7 @@ def design_matrix(
         else features.columns
     )
     matrix = features.copy()
-    matrix[continuous_columns] = _positive_log(matrix[continuous_columns])
+    matrix[continuous_columns] = positive_log(matrix[continuous_columns])
     return matrix.assign(intercept=1.0)
 
 
@@ -81,7 +73,7 @@ def fit(
 
     if log_linear:
         matrix = design_matrix(features, categorical_columns)
-        weights = _fit_coefficients(matrix, _positive_log(targets))
+        weights = _fit_coefficients(matrix, positive_log(targets))
     else:
         means = features.mean()
         scales = features.std(ddof=0)
