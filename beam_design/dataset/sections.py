@@ -11,7 +11,6 @@ import numpy as np
 import pandas as pd
 
 from .. import geometry as g
-from ..analytical import bending_stress, tip_deflection
 from ..loads import TipLoad
 from ..material import Material
 from .common import (
@@ -21,6 +20,7 @@ from .common import (
     MIN_SLENDERNESS,
     RANGES,
     TARGET_COLUMNS,
+    calculate_derived_values,
     split_dataset,
 )
 from .rectangles import sample_uniform_rectangles
@@ -81,7 +81,8 @@ def _sample_family(
         beam = g.Beam(length, section)
         load = TipLoad(_draw(rng, "force_n"))
         material = Material(_draw(rng, "youngs_modulus_pa"))
-        tip = tip_deflection(beam, material, load)
+        derived_values = calculate_derived_values(beam, load, material)
+        tip = derived_values.tip_deflection_m
         if tip > MAX_DEFLECTION_RATIO * length:
             continue
         # Uniform I and c, so the largest moment at the wall sets peak stress.
@@ -90,12 +91,9 @@ def _sample_family(
                 "section": kind.__name__,
                 **{f"{k}_m": v for k, v in asdict(section).items()},
                 "length_m": length,
-                "inertia_m4": section.inertia,
-                "extreme_fiber_m": abs(section.extreme_fiber_offset),
                 "force_n": load.force_n,
                 "youngs_modulus_pa": material.youngs_modulus,
-                "tip_deflection_m": tip,
-                "peak_stress_pa": abs(bending_stress(beam, load, 0.0)),
+                **asdict(derived_values),
             }
         )
     return pd.DataFrame(rows)

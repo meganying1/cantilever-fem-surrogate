@@ -1,6 +1,13 @@
 """Sampling bounds, physical validity checks, feature selection and splits."""
 
+from dataclasses import dataclass
+
 import pandas as pd
+
+from ..analytical import bending_stress, tip_deflection
+from ..geometry import Beam
+from ..loads import Load
+from ..material import Material
 
 # (low, high) in SI units, sampled log-uniformly.
 RANGES = {
@@ -24,6 +31,14 @@ FEATURE_COLUMNS = [
     "youngs_modulus_pa",
 ]
 DEFAULT_SIZE = 1000
+
+
+@dataclass(frozen=True)
+class DerivedValues:
+    inertia_m4: float
+    extreme_fiber_m: float
+    tip_deflection_m: float
+    peak_stress_pa: float
 
 
 def features_and_targets(
@@ -71,3 +86,21 @@ def valid_designs(batch: pd.DataFrame) -> pd.Series:
     slender = batch.length_m >= MIN_SLENDERNESS * batch.height_m
     small = batch.tip_deflection_m <= MAX_DEFLECTION_RATIO * batch.length_m
     return slender & small
+
+
+def calculate_derived_values(
+    beam: Beam,
+    load: Load,
+    material: Material,
+) -> DerivedValues:
+    tip = tip_deflection(beam, material, load)
+    section = beam.cross_section
+    inertia = section.inertia
+    extreme_fiber = abs(section.extreme_fiber_offset)
+    stress = abs(bending_stress(beam, load, 0.0))
+    return DerivedValues(
+        inertia_m4=inertia,
+        extreme_fiber_m=extreme_fiber,
+        tip_deflection_m=tip,
+        peak_stress_pa=stress,
+    )
