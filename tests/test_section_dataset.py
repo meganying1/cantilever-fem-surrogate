@@ -11,8 +11,89 @@ from beam_design.dataset import (
     RANGES,
     TARGET_COLUMNS,
     features_and_targets,
+    split_dataset,
 )
-from beam_design.dataset.sections import SECTIONS, sample_sections, stratified_splits
+from beam_design.dataset.common import validate_dataset
+from beam_design.dataset.sections import (
+    SECTIONS,
+    _sample_family,
+    sample_hollow_rectangles,
+    sample_sections,
+    stratified_splits,
+)
+from beam_design.geometry import Circle, HollowRectangle
+
+
+class ThicknessTests(unittest.TestCase):
+    def test_stratified_variants_share_one_base_design(self):
+        data = sample_hollow_rectangles(30, seed=7)
+        pd.testing.assert_frame_equal(data, sample_hollow_rectangles(30, seed=7))
+        self.assertEqual(len(data), 150)
+        keys = ["length_m", "width_m", "height_m", "force_n", "youngs_modulus_pa"]
+        groups = data.groupby(keys, sort=False)
+        self.assertEqual(groups.ngroups, 30)
+        self.assertTrue(groups.size().eq(5).all())
+        ratios = data.wall_thickness_m / np.minimum(data.width_m, data.height_m)
+        bounds = np.linspace(0.08, 0.22, 6)
+        i = groups.cumcount().to_numpy()
+        self.assertTrue(ratios.between(bounds[i], bounds[i + 1]).all())
+        self.assertTrue((data.length_m >= MIN_SLENDERNESS * data.height_m).all())
+        self.assertTrue(
+            (data.tip_deflection_m <= MAX_DEFLECTION_RATIO * data.length_m).all()
+        )
+        for target in TARGET_COLUMNS:
+            self.assertTrue((groups[target].diff().dropna() < 0).all())
+
+    def test_splits_keep_nonadjacent_variants_together(self):
+        data = sample_hollow_rectangles(30).sample(frac=1, random_state=8)
+        keys = ["length_m", "width_m", "height_m", "force_n", "youngs_modulus_pa"]
+        for splitter in (stratified_splits, split_dataset):
+            with self.subTest(splitter=splitter.__name__):
+                parts = splitter(data)
+                for part, repeat, count in zip(
+                    parts, splitter(data), (21, 6, 3), strict=True
+                ):
+                    pd.testing.assert_frame_equal(part, repeat)
+                    sizes = part.groupby(keys).size()
+                    self.assertEqual(len(sizes), count)
+                    self.assertTrue(sizes.eq(5).all())
+                pd.testing.assert_frame_equal(
+                    pd.concat(parts).sort_index(), data.sort_index()
+                )
+
+    def test_numpy_counts_do_not_overflow(self):
+        self.assertEqual(len(sample_hollow_rectangles(np.int8(30))), 150)
+        data = _sample_family(
+            HollowRectangle, 2, np.random.default_rng(1), n_thicknesses=np.int8(127)
+        )
+        self.assertEqual(len(data), 254)
+
+    def test_invalid_physical_values_and_duplicate_features(self):
+        data = sample_hollow_rectangles(1)
+        for column, value in (
+            ("length_m", np.nan),
+            ("inertia_m4", 0.0),
+            ("peak_stress_pa", np.inf),
+        ):
+            with (
+                self.subTest(column=column),
+                self.assertRaisesRegex(ValueError, "finite positive"),
+            ):
+                validate_dataset(data.assign(**{column: value}))
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            validate_dataset(pd.concat([data, data]))
+
+    def test_thickness_count(self):
+        rng = np.random.default_rng(1)
+        self.assertEqual(
+            len(_sample_family(HollowRectangle, 4, rng, n_thicknesses=3)), 12
+        )
+        with self.assertRaises(ValueError):
+            _sample_family(Circle, 4, rng, n_thicknesses=3)
+        with self.assertRaises(ValueError):
+            _sample_family(HollowRectangle, 4, rng, n_thicknesses=0)
+        with self.assertRaises(ValueError):
+            sample_hollow_rectangles(0)
 
 
 class SectionTests(unittest.TestCase):

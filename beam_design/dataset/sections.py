@@ -11,17 +11,17 @@ import numpy as np
 import pandas as pd
 
 from .. import geometry as g
+from .._validation import require_positive_integer
 from ..loads import TipLoad
 from ..material import Material
 from .common import (
     DEFAULT_SIZE,
-    FEATURE_COLUMNS,
     MAX_DEFLECTION_RATIO,
     MIN_SLENDERNESS,
     RANGES,
-    TARGET_COLUMNS,
     calculate_derived_values,
     split_dataset,
+    validate_dataset,
 )
 from .rectangles import sample_uniform_rectangles
 
@@ -36,6 +36,8 @@ SECTIONS = (
     g.LSection,
     g.UChannel,
 )
+WIDTH_HEIGHT_RATIO = (0.5, 1.5)
+WALL_THICKNESS_RATIO = (0.08, 0.22)
 DATA_PATH = Path("data/uniform_sections_tip_load.csv")
 
 
@@ -48,55 +50,93 @@ def _draw(rng: np.random.Generator, name: str) -> float:
     return np.exp(rng.uniform(np.log(low), np.log(high)))
 
 
-def _section(
-    kind: type[g.CrossSection], height: float, rng: np.random.Generator
-) -> g.CrossSection:
+def _section_variants(
+    kind: type[g.CrossSection],
+    height: float,
+    rng: np.random.Generator,
+    thickness_bounds: np.ndarray | None = None,
+) -> list[g.CrossSection]:
+    """Return one section or a group ordered by decreasing tip deflection."""
     if kind is g.Circle:
-        return kind(height)
+        return [kind(height)]
     if kind is g.HollowCircle:
-        return kind(height, height * rng.uniform(0.5, 0.85))
-    width = height * rng.uniform(0.5, 1.5)
+        return [kind(height, height * rng.uniform(0.5, 0.85))]
+
+    width = height * rng.uniform(*WIDTH_HEIGHT_RATIO)
     if kind in (g.IBeam, g.CChannel, g.TSection):
-        return kind(
-            width,
-            height,
-            height * rng.uniform(0.08, 0.22),
-            width * rng.uniform(0.1, 0.25),
-        )
+        flange = height * rng.uniform(0.08, 0.22)
+        web = width * rng.uniform(0.1, 0.25)
+        return [kind(width, height, flange, web)]
+
+    if kind is g.HollowRectangle and thickness_bounds is not None:
+        ratios = rng.uniform(thickness_bounds[:-1], thickness_bounds[1:])
+        return [
+            g.HollowRectangle(width, height, wall_thickness=float(t))
+            for t in ratios * min(width, height)
+        ]
     if kind in (g.HollowRectangle, g.LSection, g.UChannel):
-        return kind(width, height, min(width, height) * rng.uniform(0.08, 0.22))
+        thickness = min(width, height) * rng.uniform(*WALL_THICKNESS_RATIO)
+        return [kind(width, height, thickness)]
     raise ValueError(f"Unsupported section family: {kind.__name__}")
 
 
 def _sample_family(
-    kind: type[g.CrossSection], n: int, rng: np.random.Generator
+    kind: type[g.CrossSection],
+    n: int | np.integer,
+    rng: np.random.Generator,
+    *,
+    n_thicknesses: int | np.integer = 1,
 ) -> pd.DataFrame:
+    """Sample n base designs, accepting or rejecting all variants together."""
+    require_positive_integer("n", n)
+    require_positive_integer("n_thicknesses", n_thicknesses)
+    n, n_thicknesses = int(n), int(n_thicknesses)
+    bounds = None
+    if n_thicknesses > 1:
+        if kind is not g.HollowRectangle:
+            raise ValueError("Multiple thicknesses require hollow rectangles.")
+        bounds = np.linspace(*WALL_THICKNESS_RATIO, n_thicknesses + 1)
+
     rows: list[dict[str, str | float]] = []
-    while len(rows) < n:
+    while len(rows) < n * n_thicknesses:
         length = _draw(rng, "length_m")
         height = _draw(rng, "height_m")
         if length < MIN_SLENDERNESS * height:
             continue
-        section = _section(kind, height, rng)
-        beam = g.Beam(length, section)
+        sections = _section_variants(kind, height, rng, bounds)
         load = TipLoad(_draw(rng, "force_n"))
         material = Material(_draw(rng, "youngs_modulus_pa"))
-        derived_values = calculate_derived_values(beam, load, material)
-        tip = derived_values.tip_deflection_m
-        if tip > MAX_DEFLECTION_RATIO * length:
-            continue
-        # Uniform I and c, so the largest moment at the wall sets peak stress.
-        rows.append(
-            {
-                "section": kind.__name__,
-                **{f"{k}_m": v for k, v in asdict(section).items()},
-                "length_m": length,
-                "force_n": load.force_n,
-                "youngs_modulus_pa": material.youngs_modulus,
-                **asdict(derived_values),
-            }
-        )
+        for i, section in enumerate(sections):
+            beam = g.Beam(length, section)
+            derived_values = calculate_derived_values(beam, load, material)
+            # The thinnest wall gives the largest deflection at fixed load and material.
+            if (
+                i == 0
+                and derived_values.tip_deflection_m > MAX_DEFLECTION_RATIO * length
+            ):
+                break
+            rows.append(
+                {
+                    "section": kind.__name__,
+                    **{f"{k}_m": v for k, v in asdict(section).items()},
+                    "length_m": length,
+                    "force_n": load.force_n,
+                    "youngs_modulus_pa": material.youngs_modulus,
+                    **asdict(derived_values),
+                }
+            )
     return pd.DataFrame(rows)
+
+
+def sample_hollow_rectangles(
+    n: int | np.integer = DEFAULT_SIZE,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """Return five wall thicknesses for each of n hollow rectangle designs."""
+    rng = np.random.default_rng(seed)
+    data = _sample_family(g.HollowRectangle, n, rng, n_thicknesses=5)
+    validate_dataset(data)
+    return data
 
 
 def sample_sections(n: int = DEFAULT_SIZE, seed: int = 0) -> pd.DataFrame:
@@ -107,18 +147,14 @@ def sample_sections(n: int = DEFAULT_SIZE, seed: int = 0) -> pd.DataFrame:
         for kind, stream in zip(SECTIONS[1:], streams, strict=True)
     ]
     data = pd.concat([rectangles, *families], ignore_index=True)
-    values = data[FEATURE_COLUMNS + TARGET_COLUMNS].to_numpy()
-    if (
-        not (np.isfinite(values) & (values > 0)).all()
-        or data.duplicated(FEATURE_COLUMNS).any()
-    ):
-        raise ValueError("Expected finite positive values and distinct feature rows.")
+    validate_dataset(data)
     return data
 
 
 def stratified_splits(
     data: pd.DataFrame, seed: int = 42
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Split each family 70/20/10 while keeping thickness variants together."""
     groups = [
         split_dataset(group, seed + i)
         for i, (_, group) in enumerate(data.groupby("section", sort=False))

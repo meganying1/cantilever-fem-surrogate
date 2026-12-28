@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
 from ..analytical import bending_stress, tip_deflection
@@ -58,14 +59,42 @@ def features_and_targets(
     return data[feature_columns], data[target_columns]
 
 
+def validate_dataset(data: pd.DataFrame) -> None:
+    """Check physical features and targets for a single load case."""
+    values = data[FEATURE_COLUMNS + TARGET_COLUMNS].to_numpy(
+        dtype=float, na_value=np.nan
+    )
+    if not (np.isfinite(values) & (values > 0)).all():
+        raise ValueError("Expected finite positive features and targets.")
+    if data.duplicated(FEATURE_COLUMNS).any():
+        raise ValueError("Expected distinct feature rows.")
+
+
 def split_dataset(
     data: pd.DataFrame, seed: int = 42
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Split designs 70/20/10, keeping both load cases for each beam together."""
+    """Split designs 70/20/10, keeping load or wall thickness variants together."""
+    group_columns = None
+    if "wall_thickness_m" in data and data.wall_thickness_m.notna().any():
+        # Inertia changes with the wall. Group by the fixed outer dimensions instead.
+        group_columns = [
+            "length_m",
+            "width_m",
+            "height_m",
+            "force_n",
+            "youngs_modulus_pa",
+        ]
+        if "section" in data:
+            group_columns.append("section")
+        if not data.duplicated(group_columns).any():
+            group_columns = None
+    elif "is_distributed" in data:
+        group_columns = FEATURE_COLUMNS
+
     groups = None
     designs = data
-    if "is_distributed" in data:
-        groups = data.groupby(FEATURE_COLUMNS, sort=False, dropna=False).ngroup()
+    if group_columns is not None:
+        groups = data.groupby(group_columns, sort=False, dropna=False).ngroup()
         designs = groups.drop_duplicates()
     designs = designs.sample(frac=1, random_state=seed)
 
