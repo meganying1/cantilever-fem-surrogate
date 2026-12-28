@@ -46,7 +46,7 @@ python -m pip install -e ".[solver,data,experiments,dev]"
 ```
 
 This covers Experiments 01–15, 19 and 22, plotting and the core tests. For Experiments
-16–18, 20–21, 23 and the neural network tests, also install the learning dependencies.
+16–18, 20–21, 23–24 and the neural network tests, also install the learning dependencies.
 
 ```sh
 python -m pip install -e ".[learning]"
@@ -174,6 +174,10 @@ for solid rectangles and circles.
 [23_wall_thickness](experiments/23_wall_thickness/README.md) compares six models
 on hollow rectangles. It generates five wall thicknesses per design in memory
 and keeps each design in one split.
+
+[24_log_transforms](experiments/24_log_transforms/README.md) holds the five
+inputs fixed, including section properties I and c, and compares four ways
+to apply logarithms to neural network inputs and targets.
 
 ## Project structure
 

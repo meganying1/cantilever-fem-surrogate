@@ -1,5 +1,6 @@
 """Compare input and target transformations on the hollow beams from Experiment 23."""
 
+from importlib import import_module
 from typing import cast
 
 import numpy as np
@@ -9,7 +10,7 @@ import torch
 from beam_design.dataset import FEATURE_COLUMNS, TARGET_COLUMNS
 from beam_design.dataset.sections import sample_hollow_rectangles, stratified_splits
 from beam_design.ml import neural_network as nn
-from beam_design.ml.evaluation import regression_metrics
+from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
 
 SEEDS = (0, 1, 2)
@@ -49,24 +50,61 @@ def fit_network(
     )
 
 
+def predict_si(
+    features: pd.DataFrame, fitted: nn.FittedNeuralNetwork, model: str
+) -> pd.DataFrame:
+    """Undo target logging after the network reverses standardization."""
+    predicted = nn.predict(features, fitted)
+    return cast(pd.DataFrame, np.exp(predicted)) if model == "D" else predicted
+
+
+def validation_errors(
+    actual: pd.DataFrame, predicted: pd.DataFrame
+) -> dict[str, float]:
+    """Compute errors in mm and MPa after reversing target transformations."""
+    validate_predictions(actual, predicted)
+    errors = (predicted - actual) * SCALES
+    mae = errors.abs().mean()
+    mse = errors.pow(2).mean()
+    return {
+        "MAE (mm)": mae["tip_deflection_m"],
+        "MAE (MPa)": mae["peak_stress_pa"],
+        "MSE (mm²)": mse["tip_deflection_m"],
+        "MSE (MPa²)": mse["peak_stress_pa"],
+    }
+
+
 def main() -> None:
     torch.set_num_threads(1)
     training, validation, _ = stratified_splits(sample_hollow_rectangles())
     actual = validation[TARGET_COLUMNS]
+    # Use the same beam and thickness range as the Experiment 23 diagnostic.
+    sweep = import_module("experiments.23_wall_thickness.experiment").validation_sweep(
+        validation
+    )
+    curves = {}
     scores = []
     for model, columns in LOG_COLUMNS.items():
         train = transform(training, columns)
         valid = transform(validation, columns)
+        sweep_features = transform(sweep, columns)[FEATURE_COLUMNS]
         for seed in SEEDS:
             fitted = fit_network(train, valid, seed)
-            predicted = nn.predict(valid[FEATURE_COLUMNS], fitted)
-            if model == "D":
-                predicted = cast(pd.DataFrame, np.exp(predicted))
-            mae = regression_metrics(actual, predicted)["MAE (SI)"] * SCALES
-            scores.append((model, seed, *mae))
-    results = pd.DataFrame(scores, columns=["Model", "Seed", "MAE (mm)", "MAE (MPa)"])
+            predicted = predict_si(valid[FEATURE_COLUMNS], fitted, model)
+            curves[model, seed] = predict_si(sweep_features, fitted, model) * SCALES
+            scores.append(
+                {"Model": model, "Seed": seed, **validation_errors(actual, predicted)}
+            )
+    results = pd.DataFrame(scores)
     print(results.to_string(index=False))
-    print(results.groupby("Model")[["MAE (mm)", "MAE (MPa)"]].mean())
+    print(results.drop(columns="Seed").groupby("Model").mean().to_string())
+
+    from .plot import plot_sweep  # ty: ignore[import-not-found]
+
+    responses = pd.concat(curves, axis=1)
+    analytical = sweep[TARGET_COLUMNS] * SCALES
+    analytical.index = responses.index = sweep.wall_thickness_m * 1000
+    plot_sweep(analytical, responses)
 
 
 if __name__ == "__main__":

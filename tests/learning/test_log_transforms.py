@@ -39,6 +39,19 @@ class LogTransformTests(unittest.TestCase):
                     pd.DataFrame({"inertia_m4": [1.0, value]}), ["inertia_m4"]
                 )
 
+    def test_validation_errors_convert_units_before_squaring(self):
+        actual = pd.DataFrame(
+            {"tip_deflection_m": [0.002, 0.004], "peak_stress_pa": [4e6, 6e6]}
+        )
+        predicted = pd.DataFrame(
+            {"tip_deflection_m": [0.003, 0.001], "peak_stress_pa": [2e6, 10e6]}
+        )
+        errors = experiment.validation_errors(actual, predicted)
+        self.assertAlmostEqual(errors["MAE (mm)"], 2)
+        self.assertAlmostEqual(errors["MAE (MPa)"], 3)
+        self.assertAlmostEqual(errors["MSE (mm²)"], 5)
+        self.assertAlmostEqual(errors["MSE (MPa²)"], 10)
+
     def test_standardization_uses_training_rows_only(self):
         train, valid, _ = stratified_splits(sample_hollow_rectangles(40))
         fitted = experiment.fit_network(train, valid, seed=0, epochs=1)
