@@ -31,7 +31,8 @@ def add_distributed_loads(data: pd.DataFrame) -> pd.DataFrame:
     ):
         raise ValueError("Section properties must match a solid rectangle.")
 
-    inputs = data[list(RANGES)].to_numpy(dtype=float, na_value=np.nan)
+    columns = ["length_m", "width_m", "height_m", "force_n", "youngs_modulus_pa"]
+    inputs = data[columns].to_numpy(dtype=float, na_value=np.nan)
     if not np.isfinite(inputs).all() or (inputs <= 0).any():
         raise ValueError(
             "Expected positive finite beam dimensions, total force and modulus."
@@ -43,14 +44,7 @@ def add_distributed_loads(data: pd.DataFrame) -> pd.DataFrame:
     peak_stresses = []
     tip_deflections = []
 
-    for row in data_distributed.itertuples(index=False):
-        width, height, length, force, modulus = (
-            row.width_m,
-            row.height_m,
-            row.length_m,
-            row.force_n,
-            row.youngs_modulus_pa,
-        )
+    for length, width, height, force, modulus in inputs:
         section = Rectangle(width=width, height=height)
         beam = Beam(length=length, cross_section=section)
         # Keep F in the dataset and use w = F/L in N/m for the uniform load.

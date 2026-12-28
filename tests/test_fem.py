@@ -57,7 +57,7 @@ class MeshTests(unittest.TestCase):
                 self.subTest(count=count),
                 self.assertRaisesRegex(TypeError, "n_elements"),
             ):
-                make_mesh(beam, count)
+                make_mesh(beam, count)  # ty: ignore[invalid-argument-type]
 
 
 class HermiteBasisTests(unittest.TestCase):
@@ -255,4 +255,4 @@ class DistributedLoadTests(unittest.TestCase):
 
     def test_rejects_scalar_force(self):
         with self.assertRaises(TypeError):
-            solve_cantilever(self.beam, self.material, 10, 4)
+            solve_cantilever(self.beam, self.material, 10, 4)  # ty: ignore[invalid-argument-type]

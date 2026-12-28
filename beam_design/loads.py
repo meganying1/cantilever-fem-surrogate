@@ -1,10 +1,14 @@
 """Transverse loads on a cantilever, positive downward."""
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 
-class Load:
+class Load(ABC):
     """Base for loads; subclasses define moment."""
+
+    @abstractmethod
+    def moment(self, length: float, x: float) -> float: ...
 
 
 @dataclass(frozen=True)

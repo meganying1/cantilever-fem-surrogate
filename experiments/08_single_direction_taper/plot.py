@@ -1,5 +1,7 @@
 """Compare width and height taper on seven near-clamp stress profiles."""
 
+from typing import TypedDict
+
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
@@ -9,7 +11,13 @@ from beam_design import analytical
 from beam_design.geometry import TaperedBeam
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import LENGTH_M, LOAD, SECTIONS, TIP_TO_ROOT_RATIO, tapered_tip
+from .experiment import (  # ty: ignore[import-not-found]
+    LENGTH_M,
+    LOAD,
+    SECTIONS,
+    TIP_TO_ROOT_RATIO,
+    tapered_tip,
+)
 
 # Group sections by whether their height-taper peak moves away from the clamp.
 PANEL_ORDER = (
@@ -21,6 +29,14 @@ PANEL_ORDER = (
     "I-beam",
     "C-channel",
 )
+
+
+class TaperStyle(TypedDict, total=False):
+    color: str
+    marker: str
+    markersize: float
+    markerfacecolor: str
+    markeredgewidth: float
 
 
 def main() -> None:
@@ -50,7 +66,7 @@ def main() -> None:
     positions = np.linspace(0, LENGTH_M / 2, 140)
     end_mm = positions[-1] * 1000
     # An open square can surround the dot when both peaks occur at the clamp.
-    styles = {
+    styles: dict[str, TaperStyle] = {
         "width": {
             "color": COLORS[0],
             "marker": "s",

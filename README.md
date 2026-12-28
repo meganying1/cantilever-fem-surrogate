@@ -187,9 +187,13 @@ CPU PyTorch suite. After installing the dependencies above, run
 ```sh
 ruff check .
 ruff format --check .
+ty check beam_design experiments tests
 python -m unittest discover -s tests -v
 python -m unittest discover -s tests/learning -v
 ```
+
+The type checker cannot resolve relative imports inside numbered experiment
+folders. Those imports are checked by Python when the modules load.
 
 ## License
 

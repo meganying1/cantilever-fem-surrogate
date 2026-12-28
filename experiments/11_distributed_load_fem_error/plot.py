@@ -7,7 +7,7 @@ from beam_design import analytical
 from beam_design.fem import solve_cantilever, stress_profile
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import (
+from .experiment import (  # ty: ignore[import-not-found]
     BEAM,
     DISTRIBUTED_LOAD,
     MATERIAL,

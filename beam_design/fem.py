@@ -13,6 +13,8 @@ from skfem import (
     condense,
     solve,
 )
+from skfem.assembly.form.form import FormExtraParams
+from skfem.element import DiscreteField
 from skfem.helpers import dd, ddot
 
 from ._validation import require_position, require_positive_integer
@@ -22,7 +24,7 @@ from .material import Material
 
 
 @BilinearForm
-def stiffness(u, v, w):
+def stiffness(u: DiscreteField, v: DiscreteField, w: FormExtraParams) -> np.ndarray:
     # The trial displacement u must satisfy equilibrium for every virtual
     # displacement v allowed by the supports. At the clamp, v(0) = v'(0) = 0.
     # Integrating by parts twice shifts two derivatives onto v and exposes
@@ -31,13 +33,13 @@ def stiffness(u, v, w):
 
 
 @LinearForm
-def line_load(v, w):
+def line_load(v: DiscreteField, w: FormExtraParams) -> np.ndarray:
     # Work done by a load of w.q N/m through the virtual displacement v. Each
     # element gets nodal forces and also moments from the slope shape functions.
     return w.q * v
 
 
-def make_mesh(beam: Beam | TaperedBeam, n_elements: int) -> MeshLine1:
+def make_mesh(beam: Beam | TaperedBeam, n_elements: int | np.integer) -> MeshLine1:
     """Divide the span from 0 to beam.length (meters) into equal elements."""
     require_positive_integer("n_elements", n_elements)
     return MeshLine(np.linspace(0, beam.length, int(n_elements) + 1))
@@ -58,7 +60,9 @@ def make_assembly(
     return _assemble(make_basis(mesh), beam, material, load)
 
 
-def _assemble(basis: Basis, beam: Beam | TaperedBeam, material: Material, load: Load):
+def _assemble(
+    basis: Basis, beam: Beam | TaperedBeam, material: Material, load: Load
+) -> tuple[csr_matrix, np.ndarray]:
     # EI varies along a tapered beam, so evaluate it at every quadrature point.
     x = basis.global_coordinates()[0]
     inertia = np.vectorize(lambda s: beam.section_at(s).inertia)(x)
@@ -84,7 +88,10 @@ def _assemble(basis: Basis, beam: Beam | TaperedBeam, material: Material, load: 
 
 
 def solve_cantilever(
-    beam: Beam | TaperedBeam, material: Material, load: Load, n_elements: int
+    beam: Beam | TaperedBeam,
+    material: Material,
+    load: Load,
+    n_elements: int | np.integer,
 ) -> np.ndarray:
     """Return the full Hermite vector of displacements (m) and slopes (rad)."""
     mesh = make_mesh(beam, n_elements)
@@ -100,14 +107,19 @@ def solve_cantilever(
     condensed = condense(K, f, D=clamp_dofs)
     # solve computes the free values, then uses the indices and wall zeros
     # returned by condense to reconstruct the full nodal solution.
-    return solve(*condensed)
+    if not isinstance(condensed, tuple) or len(condensed) != 4:
+        raise RuntimeError("Expected the condensed system and expansion data.")
+    solution = solve(*condensed)
+    if not isinstance(solution, np.ndarray):
+        raise RuntimeError("Expected a displacement vector from the linear solve.")
+    return solution
 
 
 def bending_stress(
     beam: Beam | TaperedBeam,
     material: Material,
     solution: np.ndarray,
-    n_elements: int,
+    n_elements: int | np.integer,
     x: float,
 ) -> float:
     """Return peak bending stress in Pa at x, positive in tension.
@@ -124,7 +136,7 @@ def stress_profile(
     beam: Beam | TaperedBeam,
     material: Material,
     solution: np.ndarray,
-    n_elements: int,
+    n_elements: int | np.integer,
     positions: np.ndarray | list[float],
 ) -> np.ndarray:
     """Recover signed extreme-fiber stresses in Pa at the requested positions."""
@@ -143,6 +155,8 @@ def stress_profile(
     curvature = np.zeros_like(x)
     for i in range(basis.Nbfun):
         shape = basis.elem.gbasis(basis.mapping, reference, i, tind=elements)[0]
+        if shape.hess is None:
+            raise RuntimeError("Hermite stress recovery requires second derivatives.")
         curvature += solution[basis.element_dofs[i, elements]] * shape.hess[0, 0, :, 0]
     offsets = np.array([beam.section_at(s).extreme_fiber_offset for s in x])
     return material.youngs_modulus * curvature * offsets

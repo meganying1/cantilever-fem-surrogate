@@ -8,7 +8,7 @@ from beam_design.ml.regression import fit, predict
 from beam_design.ml.sections import coverage, load_splits
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import training_sets
+from .experiment import training_sets  # ty: ignore[import-not-found]
 
 LABELS = {
     "Circle": "Circle",

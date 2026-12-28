@@ -1,6 +1,7 @@
 """Linear and log-linear least squares for beam features and targets."""
 
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -20,7 +21,8 @@ def _positive_log(values: pd.DataFrame) -> pd.DataFrame:
     if not valid.all():
         invalid = ", ".join(valid.index[~valid])
         raise ValueError(f"Logarithms require finite positive values in {invalid}.")
-    return np.log(values)
+    # NumPy ufuncs preserve pandas labels through DataFrame.__array_ufunc__.
+    return cast(pd.DataFrame, np.log(values))
 
 
 def design_matrix(
@@ -117,6 +119,9 @@ def predict(
     if not np.isfinite(features.to_numpy(dtype=float, na_value=np.nan)).all():
         raise ValueError(f"Expected finite values in {features.columns.tolist()}.")
     if fitted.log_linear:
-        return np.exp(design_matrix(features, fitted.categorical_columns) @ weights)
+        return cast(
+            pd.DataFrame,
+            np.exp(design_matrix(features, fitted.categorical_columns) @ weights),
+        )
     else:
-        return features.assign(intercept=1.0) @ weights
+        return cast(pd.DataFrame, features.assign(intercept=1.0) @ weights)

@@ -101,7 +101,7 @@ def plot_length_sweep(training, longer, raw, log, networks):
     linear = regression.predict(x, raw)
     logged = regression.predict(x, log)
     runs = [nn.predict(x, net) for net in networks]
-    neural = sum(runs) / len(runs)
+    neural = sum(runs[1:], start=runs[0]) / len(runs)
     print("Length sweep, fixed beam at endpoint (SI)")
     print(beam.to_string(index=False))
     print("Max training length (m)", upper)

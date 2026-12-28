@@ -9,7 +9,12 @@ from beam_design import analytical
 from beam_design.geometry import Beam, Circle, HollowCircle
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import LENGTH_M, LOAD, MATERIAL, equal_area_sections
+from .experiment import (  # ty: ignore[import-not-found]
+    LENGTH_M,
+    LOAD,
+    MATERIAL,
+    equal_area_sections,
+)
 
 ROW_SHADE = "#e2ecf1"
 BASELINE_COLOR = "#41464b"

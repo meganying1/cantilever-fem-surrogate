@@ -116,6 +116,8 @@ class NeuralNetworkTests(unittest.TestCase):
         fitted = self.train()
         with torch.no_grad():
             output = self.model.linear_relu_stack[-1]
+            assert isinstance(output, torch.nn.Linear)
+            assert output.bias is not None
             output.weight.zero_()
             output.bias.copy_(torch.tensor([1.0, -1.0]))
         features = self.features.iloc[::-1]
@@ -199,7 +201,7 @@ class NeuralNetworkTests(unittest.TestCase):
                 self.subTest(name=name, value=value),
                 self.assertRaisesRegex(ValueError, name),
             ):
-                fit(self.model, self.training, self.validation, **settings)
+                fit(self.model, self.training, self.validation, **settings)  # ty: ignore[invalid-argument-type]
 
     def test_constant_decimal_rejected_but_small_variation_allowed(self):
         self.training["inertia_m4"] *= 1e-8

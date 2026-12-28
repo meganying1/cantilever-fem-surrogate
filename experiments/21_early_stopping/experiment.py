@@ -189,7 +189,7 @@ def plot_example(losses):
     """Zoom in on the patience-10 decision that motivated this experiment."""
     stop, best = simulate_early_stopping(losses, 10)
     curve = pd.Series(losses, index=range(1, len(losses) + 1))
-    full_best = curve.idxmin()
+    full_best = int(curve.argmin()) + 1
     window = slice(max(1, best - 15), full_best + 15)
     fig, ax = plt.subplots(figsize=(9, 4), layout="constrained")
     ax.axvspan(stop, curve.loc[window].index[-1], color=COLORS[0], alpha=0.07)

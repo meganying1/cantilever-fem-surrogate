@@ -43,12 +43,14 @@ def split_path(name: str) -> Path:
     return DATA_PATH.with_stem(f"{DATA_PATH.stem}_{name}")
 
 
-def _draw(rng, name):
+def _draw(rng: np.random.Generator, name: str) -> float:
     low, high = RANGES[name]
     return np.exp(rng.uniform(np.log(low), np.log(high)))
 
 
-def _section(kind, height, rng):
+def _section(
+    kind: type[g.CrossSection], height: float, rng: np.random.Generator
+) -> g.CrossSection:
     if kind is g.Circle:
         return kind(height)
     if kind is g.HollowCircle:
@@ -61,11 +63,15 @@ def _section(kind, height, rng):
             height * rng.uniform(0.08, 0.22),
             width * rng.uniform(0.1, 0.25),
         )
-    return kind(width, height, min(width, height) * rng.uniform(0.08, 0.22))
+    if kind in (g.HollowRectangle, g.LSection, g.UChannel):
+        return kind(width, height, min(width, height) * rng.uniform(0.08, 0.22))
+    raise ValueError(f"Unsupported section family: {kind.__name__}")
 
 
-def _sample_family(kind, n, rng):
-    rows = []
+def _sample_family(
+    kind: type[g.CrossSection], n: int, rng: np.random.Generator
+) -> pd.DataFrame:
+    rows: list[dict[str, str | float]] = []
     while len(rows) < n:
         length = _draw(rng, "length_m")
         height = _draw(rng, "height_m")
@@ -95,7 +101,7 @@ def _sample_family(kind, n, rng):
     return pd.DataFrame(rows)
 
 
-def sample_sections(n=DEFAULT_SIZE, seed=0):
+def sample_sections(n: int = DEFAULT_SIZE, seed: int = 0) -> pd.DataFrame:
     rectangles = sample_uniform_rectangles(n, seed).assign(section="Rectangle")
     streams = np.random.SeedSequence(seed).spawn(len(SECTIONS) - 1)
     families = [
@@ -112,7 +118,9 @@ def sample_sections(n=DEFAULT_SIZE, seed=0):
     return data
 
 
-def stratified_splits(data, seed=42):
+def stratified_splits(
+    data: pd.DataFrame, seed: int = 42
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     groups = [
         split_dataset(group, seed + i)
         for i, (_, group) in enumerate(data.groupby("section", sort=False))
@@ -120,7 +128,7 @@ def stratified_splits(data, seed=42):
     return tuple(pd.concat(parts) for parts in zip(*groups, strict=True))
 
 
-def generate():
+def generate() -> None:
     data = sample_sections()
     DATA_PATH.parent.mkdir(exist_ok=True)
     data.to_csv(DATA_PATH, index=False)

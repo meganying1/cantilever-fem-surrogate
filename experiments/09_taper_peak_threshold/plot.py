@@ -10,7 +10,13 @@ from matplotlib.transforms import offset_copy
 from beam_design.geometry import Rectangle, TaperedBeam
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import LENGTH_M, OFFSETS, PARTS, ROOT, fem_peak
+from .experiment import (  # ty: ignore[import-not-found]
+    LENGTH_M,
+    OFFSETS,
+    PARTS,
+    ROOT,
+    fem_peak,
+)
 
 CONFIGURATIONS = {
     1.0: (r"Fixed width ($r_b=1$)", COLORS[0]),

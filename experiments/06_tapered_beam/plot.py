@@ -6,7 +6,7 @@ import numpy as np
 from beam_design import analytical
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import (
+from .experiment import (  # ty: ignore[import-not-found]
     CONVERGENCE_ELEMENTS,
     LENGTH_M,
     LOAD,

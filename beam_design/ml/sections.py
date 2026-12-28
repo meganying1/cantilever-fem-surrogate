@@ -16,7 +16,7 @@ THEORY = pd.DataFrame(
 ).T
 
 
-def load_splits():
+def load_splits() -> tuple[pd.DataFrame, pd.DataFrame]:
     training, validation = (
         pd.read_csv(split_path(name)) for name in ("train", "validation")
     )
@@ -27,7 +27,9 @@ def load_splits():
     return training, validation
 
 
-def evaluate(training, validation):
+def evaluate(
+    training: pd.DataFrame, validation: pd.DataFrame
+) -> dict[str, pd.DataFrame]:
     x, actual = features_and_targets(validation)
     fitted = fit(training)
     predictions = {
@@ -48,7 +50,9 @@ def evaluate(training, validation):
     return predictions
 
 
-def errors(actual, predictions, groups):
+def errors(
+    actual: pd.DataFrame, predictions: dict[str, pd.DataFrame], groups: pd.Series
+) -> pd.DataFrame:
     """Use exactly the same rows for each model within a group."""
     rows = {"Overall": actual.index, **groups.groupby(groups, sort=False).groups}
     metrics = {
@@ -56,12 +60,16 @@ def errors(actual, predictions, groups):
         for group, idx in rows.items()
         for model, pred in predictions.items()
     }
-    return pd.concat(metrics, names=["group", "model", "target"])[
-        ["MAE (SI)", "Max relative error"]
-    ].unstack()
+    return (
+        pd.concat(metrics)
+        .rename_axis(["group", "model", "target"])[["MAE (SI)", "Max relative error"]]
+        .unstack()
+    )
 
 
-def coverage(training, validation, *, log):
+def coverage(
+    training: pd.DataFrame, validation: pd.DataFrame, *, log: bool
+) -> pd.Series:
     """Compare coordinate bounds with the joint convex hull in the chosen space."""
     x = training[FEATURE_COLUMNS]
     y = validation[FEATURE_COLUMNS]

@@ -202,8 +202,8 @@ def fit(
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
 
-    training_losses = []
-    validation_losses = []
+    training_losses: list[float] = []
+    validation_losses: list[float] = []
 
     fitted = FittedNeuralNetwork(
         model=model,

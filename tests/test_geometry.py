@@ -31,7 +31,7 @@ class GeometryTests(unittest.TestCase):
 
     def test_invalid_cross_section(self):
         with self.assertRaisesRegex(TypeError, "cross_section"):
-            Beam(length=0.30, cross_section=None)
+            Beam(length=0.30, cross_section=None)  # ty: ignore[invalid-argument-type]
 
     def test_rectangular_beams(self):
         for length, height in [(0.30, 0.010), (0.36, 0.010), (0.36, 0.012)]:
@@ -255,6 +255,7 @@ class TaperedBeamTests(unittest.TestCase):
 
     def test_dimensions_change_linearly(self):
         middle = self.beam.section_at(0.15)
+        assert isinstance(middle, Rectangle)
         self.assertAlmostEqual(middle.width, 0.015)
         self.assertAlmostEqual(middle.height, 0.030)
         quarter = self.beam.section_at(0.075)
@@ -290,7 +291,7 @@ class TaperedBeamTests(unittest.TestCase):
 
     def test_invalid_arguments(self):
         with self.assertRaisesRegex(TypeError, "tip_section"):
-            TaperedBeam(0.30, self.root, None)
+            TaperedBeam(0.30, self.root, None)  # ty: ignore[invalid-argument-type]
         with self.assertRaisesRegex(ValueError, "length"):
             TaperedBeam(0, self.root, self.tip)
 

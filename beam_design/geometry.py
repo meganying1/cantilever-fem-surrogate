@@ -3,12 +3,28 @@
 from abc import ABC, abstractmethod
 from dataclasses import astuple, dataclass
 from math import pi
+from typing import TYPE_CHECKING
 
 from ._validation import require_position, require_positive
 
 
-class CrossSection:
+@dataclass(frozen=True)
+class CrossSection(ABC):
     """Base for sections; subclasses define height, inertia and top_fiber_distance."""
+
+    # Height can be a dimension field or a computed property (circles).
+    if TYPE_CHECKING:
+
+        @property
+        def height(self) -> float: ...
+
+    @property
+    @abstractmethod
+    def inertia(self) -> float: ...
+
+    @property
+    @abstractmethod
+    def top_fiber_distance(self) -> float: ...
 
     @property
     def bottom_fiber_distance(self) -> float:

@@ -45,11 +45,12 @@ def sample_candidates(
             for name, (low, high) in ranges.items()
         }
     )
+    columns = ["length_m", "width_m", "height_m", "force_n", "youngs_modulus_pa"]
     labels = [
-        _label(
-            row.length_m, row.width_m, row.height_m, row.force_n, row.youngs_modulus_pa
+        _label(length, width, height, force, modulus)
+        for length, width, height, force, modulus in designs[columns].itertuples(
+            index=False, name=None
         )
-        for row in designs.itertuples(index=False)
     ]
     return pd.concat([designs, pd.DataFrame(labels, columns=DERIVED_COLUMNS)], axis=1)
 
