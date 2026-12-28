@@ -136,9 +136,25 @@ dependence on small I. C takes logs of inputs and targets, so the reciprocal
 dependence becomes a constant slope of −1. A controlled comparison changing
 only the network’s inertia input to log(I) could test the scaling hypothesis.
 
-## Next calculation
+## How much error is unavoidable without thickness?
 
-For A and D, compare each target’s validation MSE with the empirical
-minimum obtainable by assigning one prediction to each group of five
-variants. This calculation is pending. The observed MSE also includes model
-error and cannot by itself quantify the cost of missing thickness.
+A and D must give one prediction per design. For each target, the mean of
+the five responses minimizes the sum of squared errors within that design.
+We subtract each design’s mean from its five responses, square the differences
+and average over all 1,000 validation rows.
+
+| Predictor | Deflection MSE (mm²) | Stress MSE (MPa²) |
+| --- | ---: | ---: |
+| Minimum without thickness | 3.184 | 100.58 |
+| Log-linear (A) | 3.371 | 106.83 |
+| Neural network (D), mean over three seeds | 10.171 | 215.05 |
+
+The minimum accounts for **94.5% of A’s deflection MSE and 94.2% of its
+stress MSE**. For D, the corresponding shares are **31.3% and 46.8%**.
+Missing thickness explains nearly all of A’s error. D also makes substantial
+errors predicting the design means.
+
+This minimum uses the observed validation responses to calculate each
+design’s mean. It bounds performance on these five sampled walls per design.
+It does not estimate how accurately a trained model can predict the mean
+for a new design.

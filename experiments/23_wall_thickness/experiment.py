@@ -44,6 +44,13 @@ def validation_sweep(validation: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def irreducible_mse(validation: pd.DataFrame) -> pd.Series:
+    """Minimum validation MSE in mm² and MPa² for predictors using only BASE."""
+    actual = validation[TARGET_COLUMNS]
+    means = validation.groupby(BASE)[TARGET_COLUMNS].transform("mean")
+    return ((actual - means) * SCALES).pow(2).mean()
+
+
 def evaluate(
     training: pd.DataFrame,
     validation: pd.DataFrame,
@@ -123,7 +130,11 @@ def main() -> None:
     )
     results, curves = evaluate(training, validation)
     print(results.to_string(index=False))
-    print(results.drop(columns="Seed").groupby("Model").mean().to_string())
+    averages = results.drop(columns="Seed").groupby("Model").mean()
+    print(averages.to_string())
+    comparison = averages.loc[["A", "D"], ["MSE (mm²)", "MSE (MPa²)"]].copy()
+    comparison.loc["Minimum without thickness"] = irreducible_mse(validation).to_numpy()
+    print(comparison.to_string())
     from .plot import plot_errors, plot_sweep  # ty: ignore[import-not-found]
 
     plot_errors(results)
