@@ -12,7 +12,7 @@ from beam_design.dataset import (
     TARGET_COLUMNS,
     features_and_targets,
 )
-from beam_design.section_dataset import SECTIONS, sample_sections, stratified_splits
+from beam_design.dataset.sections import SECTIONS, sample_sections, stratified_splits
 
 
 class SectionTests(unittest.TestCase):

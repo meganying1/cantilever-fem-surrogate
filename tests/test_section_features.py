@@ -3,7 +3,7 @@ from importlib import import_module
 
 import numpy as np
 
-from beam_design.section_dataset import sample_sections, stratified_splits
+from beam_design.dataset.sections import sample_sections, stratified_splits
 
 experiment = import_module("experiments.22_section_features.experiment")
 

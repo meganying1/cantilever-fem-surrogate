@@ -5,7 +5,7 @@ import pandas as pd
 from scipy.spatial import ConvexHull
 
 from ..dataset import FEATURE_COLUMNS, TARGET_COLUMNS, features_and_targets
-from ..section_dataset import split_path
+from ..dataset.sections import split_path
 from .evaluation import regression_metrics
 from .regression import fit, predict
 

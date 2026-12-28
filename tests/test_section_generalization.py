@@ -5,9 +5,9 @@ import numpy as np
 import pandas as pd
 
 from beam_design.dataset import FEATURE_COLUMNS, features_and_targets
+from beam_design.dataset.sections import sample_sections, stratified_splits
 from beam_design.ml.regression import fit, predict
 from beam_design.ml.sections import THEORY, coverage
-from beam_design.section_dataset import sample_sections, stratified_splits
 
 
 class SectionGeneralizationTests(unittest.TestCase):

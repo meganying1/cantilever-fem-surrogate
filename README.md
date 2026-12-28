@@ -173,7 +173,8 @@ for solid rectangles and circles.
 
 ## Project structure
 
-- [beam_design](beam_design/) contains section geometry, loads, solvers and dataset generation.
+- [beam_design](beam_design/) contains section geometry, loads and solvers.
+- [beam_design/dataset](beam_design/dataset/) contains shared sampling rules, rectangle and section generators, paired loads and the dataset CLI.
 - [beam_design/ml](beam_design/ml/) contains regression, neural networks, error metrics and feature coverage checks.
 - [experiments](experiments/) contains the numbered studies and shared plotting settings.
 - [figures](figures/) contains the generated plots referenced by the experiments.

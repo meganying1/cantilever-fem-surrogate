@@ -1,0 +1,73 @@
+"""Sampling bounds, physical validity checks, feature selection and splits."""
+
+import pandas as pd
+
+# (low, high) in SI units, sampled log-uniformly.
+RANGES = {
+    "length_m": (0.1, 1.0),
+    "width_m": (0.005, 0.05),
+    "height_m": (0.005, 0.1),
+    "force_n": (1.0, 100.0),
+    "youngs_modulus_pa": (10e9, 200e9),
+}
+MIN_SLENDERNESS = 10  # length / height
+# TODO: Compare linear and geometrically nonlinear tip deflections across
+# deflection-to-length ratios to choose this cutoff based on prediction error.
+MAX_DEFLECTION_RATIO = 0.1  # tip deflection / length
+TARGET_COLUMNS = ["tip_deflection_m", "peak_stress_pa"]
+DERIVED_COLUMNS = ["inertia_m4", "extreme_fiber_m", *TARGET_COLUMNS]
+FEATURE_COLUMNS = [
+    "length_m",
+    "inertia_m4",
+    "extreme_fiber_m",
+    "force_n",
+    "youngs_modulus_pa",
+]
+DEFAULT_SIZE = 1000
+
+
+def features_and_targets(
+    data: pd.DataFrame,
+    *,
+    feature_columns: list[str] | None = None,
+    target_columns: list[str] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Select feature and target columns, defaulting to the original beam inputs and outputs."""
+    if feature_columns is None:
+        feature_columns = FEATURE_COLUMNS
+    if target_columns is None:
+        target_columns = TARGET_COLUMNS
+    overlap = set(feature_columns).intersection(target_columns)
+    if overlap:
+        raise ValueError(f"Features and targets must be disjoint: {sorted(overlap)}")
+    return data[feature_columns], data[target_columns]
+
+
+def split_dataset(
+    data: pd.DataFrame, seed: int = 42
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Split designs 70/20/10, keeping both load cases for each beam together."""
+    groups = None
+    designs = data
+    if "is_distributed" in data:
+        groups = data.groupby(FEATURE_COLUMNS, sort=False, dropna=False).ngroup()
+        designs = groups.drop_duplicates()
+    designs = designs.sample(frac=1, random_state=seed)
+
+    train_end = round(0.7 * len(designs))
+    validation_end = round(0.9 * len(designs))
+    splits = (
+        designs.iloc[:train_end],
+        designs.iloc[train_end:validation_end],
+        designs.iloc[validation_end:],
+    )
+    if groups is not None:
+        return tuple(data.loc[groups.isin(split)] for split in splits)
+    return splits
+
+
+def valid_designs(batch: pd.DataFrame) -> pd.Series:
+    """Keep slender beams with small deflections for the Euler-Bernoulli labels."""
+    slender = batch.length_m >= MIN_SLENDERNESS * batch.height_m
+    small = batch.tip_deflection_m <= MAX_DEFLECTION_RATIO * batch.length_m
+    return slender & small
