@@ -10,6 +10,19 @@ Experiments 19–21 compare tip and distributed loads at equal total force.
 The longer-term goal is to select the lightest feasible beam and check that
 the surrogate's choice satisfies the design limits.
 
+## Why train on FEM results when an analytical solution is available?
+
+In Experiment 26, we can still calculate tip deflection by integrating the
+beam equation along the taper. That gives us an independent way to check
+the finite element solver before using its predictions as training targets.
+Only the surrogate learns from the data. The FEM solver stays fixed.
+
+This lets us test a workflow we could later use for complex geometries
+where analytical solutions are impractical and repeated simulations are
+expensive. Here, test error measures how closely the surrogate reproduces
+FEM deflections. We haven't established whether training and using a
+surrogate saves time for these beams.
+
 ## Key findings
 
 - **Taper can move peak stress away from the clamp.** For a linearly tapered
