@@ -155,23 +155,18 @@ def plot_mae(results):
             scores = results[f"{load} {target}"].unstack("Seed")
             changes = scores.drop(EPOCHS) - scores.loc[EPOCHS]
             ax.axhline(0, color="0.3", linestyle="--", linewidth=1.1)
-            for i, (_, values) in enumerate(changes.iterrows()):
-                ax.scatter(
-                    [i] * len(values),
-                    values,
-                    color=COLORS[0],
-                    s=32,
-                    alpha=0.65,
-                    zorder=3,
-                    label="Individual seed" if i == 0 else None,
-                )
-                ax.plot(
-                    [i - 0.16, i + 0.16],
-                    [values.mean()] * 2,
-                    color=COLORS[1],
-                    linewidth=2.5,
-                    label=f"Mean across {len(values)} seeds" if i == 0 else None,
-                )
+            ax.errorbar(
+                range(len(changes)),
+                changes.mean(axis=1),
+                yerr=changes.std(axis=1, ddof=1),
+                fmt="o",
+                color=COLORS[0],
+                markersize=6,
+                elinewidth=1.4,
+                capsize=3,
+                label=f"Mean ± 1 SD across {len(changes.columns)} seeds",
+                zorder=3,
+            )
             ax.set_xticks(range(len(changes)), changes.index)
             ax.set_xlim(-0.5, len(changes) - 0.5)
             ax.margins(y=0.12)
@@ -179,9 +174,7 @@ def plot_mae(results):
                 ax.set_ylabel(
                     ("Change in deflection MAE (mm)", "Change in stress MAE (MPa)")[row]
                 )
-    fig.legend(
-        *axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=2
-    )
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center")
     save(fig, __file__, "validation_mae")
 
 

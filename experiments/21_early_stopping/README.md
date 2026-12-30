@@ -98,12 +98,13 @@ another 27.4 epochs and recovers the full-run minimum for four more seeds.
 
 ## Physical accuracy and seed variation
 
-![Per-seed changes in deflection and stress MAE versus the full run](../../figures/21_early_stopping/validation_mae.png)
+![Mean change in deflection and stress MAE versus the full run with one standard deviation across seeds](../../figures/21_early_stopping/validation_mae.png)
 
-Each blue dot is one seed's MAE with early stopping minus its MAE at the
-best checkpoint in 200 epochs. Above zero means larger errors. Below zero
-means smaller errors. The orange line gives the mean change. Dots at the same
-patience overlap when seeds have the same change in MAE. Patience 20
+For each seed, subtract the MAE at the best checkpoint in 200 epochs
+from the early-stopping MAE. Blue dots show the mean of these paired
+differences across 10 seeds. Bars span one sample standard deviation
+above and below the mean. Positive values indicate larger errors with
+early stopping. Negative values indicate smaller errors. Patience 20
 selects the full-run checkpoint for five seeds and patience 30 for nine.
 
 The table reports absolute MAE as mean ± one sample standard deviation
