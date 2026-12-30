@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+import pandas as pd
 
 from beam_design.dataset import (
     FEATURE_COLUMNS,
@@ -8,7 +9,7 @@ from beam_design.dataset import (
     add_distributed_loads,
     sample_uniform_rectangles,
 )
-from beam_design.ml.regression import fit, predict
+from beam_design.ml.regression import add_interactions, fit, predict
 
 
 class RegressionTests(unittest.TestCase):
@@ -86,3 +87,99 @@ class RegressionTests(unittest.TestCase):
             fit(pairs, feature_columns=[*FEATURE_COLUMNS, "is_distributed"])
         baseline = fit(pairs, feature_columns=FEATURE_COLUMNS)
         self.assertNotIn("is_distributed", baseline.weights.index)
+
+    def test_invalid_interactions_fail_before_fitting(self):
+        data = pd.DataFrame(
+            {
+                "a": [1, 2],
+                "b": [2, 3],
+                "c": [3, 4],
+                "a_b": [4, 5],
+                "b_c": [5, 6],
+                "y": [6, 7],
+            }
+        )
+        cases = [
+            (["a", "b"], [("a", "missing")], "Unknown interaction features.*missing"),
+            (["a", "b"], [("a", "b"), ("a", "b")], "Duplicate interaction"),
+            (["a", "b"], [("a", "b"), ("b", "a")], "Duplicate interaction"),
+            (["a", "b", "a_b"], [("a", "b")], "already exists: a_b"),
+            (
+                ["a", "b_c", "a_b", "c"],
+                [("a", "b_c"), ("a_b", "c")],
+                "already exists: a_b_c",
+            ),
+            (
+                ["a", "b", "c"],
+                [("a", "b"), ("a_b", "c")],
+                "Unknown interaction features.*a_b",
+            ),
+        ]
+        for log_linear in (False, True):
+            for columns, terms, message in cases:
+                with (
+                    self.subTest(log_linear=log_linear, terms=terms, columns=columns),
+                    self.assertRaisesRegex(ValueError, message),
+                ):
+                    fit(
+                        data,
+                        feature_columns=columns,
+                        target_columns=["y"],
+                        interaction_terms=terms,
+                        log_linear=log_linear,
+                    )
+
+    def test_load_interaction_and_squared_feature_on_new_beams(self):
+        def samples(ratios, log_linear):
+            r = np.repeat(ratios, 2)
+            t = np.tile([0, 1], len(ratios))
+            x = np.log(r) if log_linear else r
+            y = 2 - 0.7 * x - t + 0.2 * t * x + 0.1 * x**2
+            return pd.DataFrame(
+                {"ratio": r, "is_distributed": t, "y": np.exp(y) if log_linear else y}
+            )
+
+        for log_linear in (False, True):
+            with self.subTest(log_linear=log_linear):
+                fitted = fit(
+                    samples([0.25, 0.5, 0.75, 1.0], log_linear),
+                    feature_columns=["ratio", "is_distributed"],
+                    categorical_columns=["is_distributed"],
+                    target_columns=["y"],
+                    interaction_terms=[("ratio", "is_distributed"), ("ratio", "ratio")],
+                    log_linear=log_linear,
+                )
+                np.testing.assert_allclose(fitted.weights.y, [-0.7, -1, 0.2, 0.1, 2])
+                test = samples([0.35, 0.62], log_linear)
+                features = test[["is_distributed", "ratio"]]
+                original = features.copy()
+                for _ in range(2):
+                    np.testing.assert_allclose(predict(features, fitted).y, test.y)
+                    pd.testing.assert_frame_equal(features, original)
+
+    def test_malformed_interaction_terms(self):
+        features = pd.DataFrame({"a": [1], "b": [2]})
+        for terms in ("ab", ["ab"], [("a",)], [("a", "b", "a")], [("a", 1)], [None]):
+            with self.subTest(terms=terms), self.assertRaisesRegex(ValueError, "pair"):
+                add_interactions(features, terms)  # ty: ignore[invalid-argument-type]
+
+    def test_integer_products_use_float_before_multiplication(self):
+        features = pd.DataFrame({"E": [70_000_000_000]})
+        expanded = add_interactions(features, [("E", "E")])
+        self.assertEqual(expanded.E_E.iloc[0], 70e9**2)
+        self.assertNotIn("E_E", features)
+
+        training = pd.DataFrame({"x": [1, 2, 3, 4], "y": [1, 4, 9, 16]})
+        fitted = fit(
+            training,
+            feature_columns=["x"],
+            target_columns=["y"],
+            log_linear=False,
+            interaction_terms=[("x", "x")],
+        )
+        test = pd.DataFrame({"x": [12]}, dtype="int8")
+        self.assertAlmostEqual(predict(test, fitted).y.iloc[0], 144)
+
+    def test_rejects_nonfinite_interaction_product(self):
+        with self.assertRaisesRegex(ValueError, "Nonfinite interaction values: x_x"):
+            add_interactions(pd.DataFrame({"x": [1e200]}), [("x", "x")])
