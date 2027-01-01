@@ -1,6 +1,7 @@
 """Sampling bounds, physical validity checks, feature selection and splits."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -40,6 +41,11 @@ class DerivedValues:
     extreme_fiber_m: float
     tip_deflection_m: float
     peak_stress_pa: float
+
+
+def split_path(base_path: Path, name: str) -> Path:
+    """Return the CSV path for a named split alongside base_path."""
+    return base_path.with_stem(f"{base_path.stem}_{name}")
 
 
 def features_and_targets(

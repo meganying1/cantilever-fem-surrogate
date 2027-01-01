@@ -53,13 +53,6 @@ def make_basis(mesh: MeshLine1) -> Basis:
     return Basis(mesh, ElementLineHermite())
 
 
-def make_assembly(
-    mesh: MeshLine1, beam: Beam | TaperedBeam, material: Material, load: Load
-) -> tuple[csr_matrix, np.ndarray]:
-    """Assemble the unconstrained system for a load, positive downward."""
-    return _assemble(make_basis(mesh), beam, material, load)
-
-
 def _assemble(
     basis: Basis, beam: Beam | TaperedBeam, material: Material, load: Load
 ) -> tuple[csr_matrix, np.ndarray]:

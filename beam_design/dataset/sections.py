@@ -23,6 +23,9 @@ from .common import (
     split_dataset,
     validate_dataset,
 )
+from .common import (
+    split_path as _split_path,
+)
 from .rectangles import sample_uniform_rectangles
 
 SECTIONS = (
@@ -42,7 +45,7 @@ DATA_PATH = Path("data/uniform_sections_tip_load.csv")
 
 
 def split_path(name: str) -> Path:
-    return DATA_PATH.with_stem(f"{DATA_PATH.stem}_{name}")
+    return _split_path(DATA_PATH, name)
 
 
 def _draw(rng: np.random.Generator, name: str) -> float:

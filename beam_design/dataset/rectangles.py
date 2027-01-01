@@ -6,11 +6,15 @@ import numpy as np
 import pandas as pd
 
 from .._validation import require_positive_integer
-from ..analytical import bending_stress, tip_deflection
 from ..geometry import Beam, Rectangle
 from ..loads import TipLoad
 from ..material import Material
-from .common import DERIVED_COLUMNS, RANGES, valid_designs
+from .common import (
+    DERIVED_COLUMNS,
+    RANGES,
+    calculate_derived_values,
+    valid_designs,
+)
 
 DEFAULT_PATH = Path("data") / "uniform_rectangles_tip_load.csv"
 
@@ -58,14 +62,13 @@ def sample_candidates(
 def _label(
     length: float, width: float, height: float, force: float, modulus: float
 ) -> tuple[float, float, float, float]:
-    section = Rectangle(width=width, height=height)
-    beam = Beam(length=length, cross_section=section)
-    load = TipLoad(force)
-    # Both load cases peak at the clamp for a uniform section.
-    peak_stress = bending_stress(beam, load, 0.0)
+    beam = Beam(length=length, cross_section=Rectangle(width=width, height=height))
+    derived = calculate_derived_values(
+        beam, TipLoad(force), Material(youngs_modulus=modulus)
+    )
     return (
-        section.inertia,
-        section.extreme_fiber_offset,
-        tip_deflection(beam, Material(youngs_modulus=modulus), load),
-        abs(peak_stress),
+        derived.inertia_m4,
+        derived.extreme_fiber_m,
+        derived.tip_deflection_m,
+        derived.peak_stress_pa,
     )

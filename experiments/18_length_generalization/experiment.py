@@ -11,6 +11,7 @@ from beam_design.dataset import (
     TARGET_COLUMNS,
     features_and_targets,
     sample_candidates,
+    split_path,
     valid_designs,
 )
 from beam_design.ml import regression
@@ -121,7 +122,7 @@ def evaluate(training, validation, groups):
 
 def main():
     training, validation = (
-        pd.read_csv(DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_{split}"))
+        pd.read_csv(split_path(DEFAULT_PATH, split))
         for split in ("train", "validation")
     )
     groups = evaluation_sets(training)

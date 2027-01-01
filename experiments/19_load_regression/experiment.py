@@ -3,7 +3,12 @@
 import numpy as np
 import pandas as pd
 
-from beam_design.dataset import FEATURE_COLUMNS, LOADS_PATH, TARGET_COLUMNS
+from beam_design.dataset import (
+    FEATURE_COLUMNS,
+    LOADS_PATH,
+    TARGET_COLUMNS,
+    split_path,
+)
 from beam_design.ml.evaluation import regression_metrics
 from beam_design.ml.regression import fit, predict
 from beam_design.ml.sections import coverage
@@ -112,10 +117,7 @@ def evaluate(training, validation):
 
 
 def load_splits():
-    paths = [
-        LOADS_PATH.with_stem(f"{LOADS_PATH.stem}_{split}")
-        for split in ("train", "validation")
-    ]
+    paths = [split_path(LOADS_PATH, split) for split in ("train", "validation")]
     if not all(path.exists() for path in paths):
         raise FileNotFoundError(
             "Generate paired CSVs with python -m beam_design.dataset --loads"

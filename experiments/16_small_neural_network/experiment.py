@@ -11,6 +11,7 @@ from beam_design.dataset import (
     MIN_SLENDERNESS,
     TARGET_COLUMNS,
     features_and_targets,
+    split_path,
 )
 from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
@@ -193,7 +194,7 @@ def plot_length_sweep(training, longer, raw, log, networks):
 
 def main():
     training, validation = (
-        pd.read_csv(DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_{split}"))
+        pd.read_csv(split_path(DEFAULT_PATH, split))
         for split in ("train", "validation")
     )
     for data in (training, validation):

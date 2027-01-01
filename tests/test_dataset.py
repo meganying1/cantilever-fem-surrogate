@@ -168,8 +168,8 @@ class DistributedLoadTests(unittest.TestCase):
             )
             parts = []
             for name, count in (("train", 14), ("validation", 4), ("test", 2)):
-                baseline = pd.read_csv(tip.with_stem(f"{tip.stem}_{name}"))
-                pairs = pd.read_csv(loads.with_stem(f"{loads.stem}_{name}"))
+                baseline = pd.read_csv(dataset.split_path(tip, name))
+                pairs = pd.read_csv(dataset.split_path(loads, name))
                 self.assertEqual(len(pairs), 2 * count)
                 for flag in (0, 1):
                     rows = pairs.loc[pairs.is_distributed == flag, list(RANGES)]

@@ -11,6 +11,7 @@ from beam_design.dataset import (
     FEATURE_COLUMNS,
     TARGET_COLUMNS,
     features_and_targets,
+    split_path,
 )
 from beam_design.ml import neural_network as nn
 from beam_design.ml.evaluation import regression_metrics
@@ -26,7 +27,7 @@ SEEDS = (0, 1, 2)
 
 def main():
     training, validation = (
-        pd.read_csv(DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_{split}"))
+        pd.read_csv(split_path(DEFAULT_PATH, split))
         for split in ("train", "validation")
     )
     original, longer = baseline.paired_beams(training, validation)

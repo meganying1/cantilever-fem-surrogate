@@ -4,15 +4,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from beam_design.dataset import DEFAULT_PATH, features_and_targets
+from beam_design.dataset import DEFAULT_PATH, features_and_targets, split_path
 from beam_design.ml.regression import fit, predict
 from experiments.plotting import COLORS, save, setup
 
 
 def main() -> None:
     setup()
-    train = pd.read_csv(DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_train"))
-    val = pd.read_csv(DEFAULT_PATH.with_stem(f"{DEFAULT_PATH.stem}_validation"))
+    train = pd.read_csv(split_path(DEFAULT_PATH, "train"))
+    val = pd.read_csv(split_path(DEFAULT_PATH, "validation"))
     features, actual = features_and_targets(val)
     models = {
         "Raw linear": predict(features, fit(train, log_linear=False)),
