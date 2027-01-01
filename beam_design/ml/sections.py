@@ -76,10 +76,15 @@ def coverage(
     y = validation[FEATURE_COLUMNS]
     if log:
         x, y = positive_log(x), positive_log(y)
+    elif not (
+        np.isfinite(x.to_numpy(dtype=float, na_value=np.nan)).all()
+        and np.isfinite(y.to_numpy(dtype=float, na_value=np.nan)).all()
+    ):
+        raise ValueError("Features must be finite.")
     low, high = x.min(), x.max()
     span = high - low
-    if (span <= 0).any() or not np.isfinite(span).all():
-        raise ValueError("Training features must have finite positive range.")
+    if (span <= 0).any():
+        raise ValueError("Training features must have positive range.")
     # Unit ranges improve hull conditioning without changing convex membership.
     hull = ConvexHull((x - low) / span)
     normals = hull.equations[:, :-1]

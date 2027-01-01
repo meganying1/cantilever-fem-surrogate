@@ -34,6 +34,12 @@ class SectionGeneralizationTests(unittest.TestCase):
             coverage(train, val.assign(length_m=-1.0), log=True)
         with self.assertRaises(ValueError):
             coverage(train.assign(length_m=1.0), val, log=False)
+        for bad_train, bad_val in (
+            (train, val.assign(length_m=np.nan)),
+            (train.assign(length_m=[np.nan, *train.length_m.iloc[1:]]), val),
+        ):
+            with self.subTest(), self.assertRaises(ValueError):
+                coverage(bad_train, bad_val, log=False)
 
     def test_matched_training_and_transfer(self):
         experiment = import_module("experiments.15_section_generalization.experiment")
