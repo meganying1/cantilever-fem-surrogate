@@ -108,6 +108,29 @@ def solve_cantilever(
     return solution
 
 
+def tip_displacement(
+    beam: Beam | TaperedBeam, solution: np.ndarray, n_elements: int | np.integer
+) -> float:
+    """Return tip displacement in meters from a solve_cantilever solution vector."""
+    basis = make_basis(make_mesh(beam, n_elements))
+    if np.shape(solution) != (basis.N,):
+        raise ValueError(
+            f"Expected a solution of shape ({basis.N},) for {n_elements} elements."
+        )
+    return float(solution[basis.nodal_dofs[0, -1]])
+
+
+def tip_deflection(
+    beam: Beam | TaperedBeam,
+    material: Material,
+    load: Load,
+    n_elements: int | np.integer,
+) -> float:
+    """Solve the cantilever and return tip displacement in meters, positive downward."""
+    solution = solve_cantilever(beam, material, load, n_elements)
+    return tip_displacement(beam, solution, n_elements)
+
+
 def bending_stress(
     beam: Beam | TaperedBeam,
     material: Material,

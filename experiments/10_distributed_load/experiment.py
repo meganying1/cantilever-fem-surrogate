@@ -18,8 +18,7 @@ bends a short lever arm, so it deflects the tip less than the same load at the e
 
 from tabulate import tabulate
 
-from beam_design import analytical
-from beam_design.fem import make_basis, make_mesh, solve_cantilever
+from beam_design import analytical, fem
 from beam_design.geometry import Beam, Rectangle
 from beam_design.loads import DistributedLoad, TipLoad
 from beam_design.material import Material
@@ -35,9 +34,7 @@ POSITIONS = (0, 0.25, 0.5, 0.75)
 
 def fem_tip(load: TipLoad | DistributedLoad) -> float:
     """Return the FEM tip deflection in meters."""
-    solution = solve_cantilever(BEAM, MATERIAL, load, N_ELEMENTS)
-    basis = make_basis(make_mesh(BEAM, N_ELEMENTS))
-    return solution[basis.nodal_dofs[0, -1]]
+    return fem.tip_deflection(BEAM, MATERIAL, load, N_ELEMENTS)
 
 
 def main() -> None:

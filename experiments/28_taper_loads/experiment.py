@@ -33,9 +33,7 @@ def fem_tip(length: float, ratio: float, distributed: int, elements: int) -> flo
     if not distributed:
         return base.fem_tip(beam, elements)
     load = DistributedLoad(base.LOAD.force_n / length)
-    solution = fem.solve_cantilever(beam, base.MATERIAL, load, elements)
-    basis = fem.make_basis(fem.make_mesh(beam, elements))
-    return float(solution[basis.nodal_dofs[0, -1]])
+    return fem.tip_deflection(beam, base.MATERIAL, load, elements)
 
 
 def check_mesh(grid: pd.DataFrame) -> None:

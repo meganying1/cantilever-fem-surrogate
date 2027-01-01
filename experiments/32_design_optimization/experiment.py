@@ -48,8 +48,7 @@ def fem_response(
     """Return (tip_deflection_m, peak_stress_pa) from a single FEM solve."""
     beam = base.make_beam(length, ratio)
     solution = fem.solve_cantilever(beam, base.MATERIAL, base.LOAD, elements)
-    basis = fem.make_basis(fem.make_mesh(beam, elements))
-    tip_m = float(solution[basis.nodal_dofs[0, -1]])
+    tip_m = fem.tip_displacement(beam, solution, elements)
     positions = np.linspace(0, length, 8 * elements + 1)
     stress = fem.stress_profile(beam, base.MATERIAL, solution, elements, positions)
     peak_pa = float(np.max(np.abs(stress)))

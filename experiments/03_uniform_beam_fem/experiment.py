@@ -3,7 +3,7 @@
 from tabulate import tabulate
 
 from beam_design import analytical
-from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
+from beam_design.fem import bending_stress, solve_cantilever, tip_displacement
 from beam_design.geometry import Beam, Rectangle
 from beam_design.loads import TipLoad
 from beam_design.material import Material
@@ -25,8 +25,7 @@ DESIGNS = {
 def solve_tip_and_root_stress(beam: Beam) -> tuple[float, float]:
     """Return FEM tip deflection (m) and peak root stress (Pa)."""
     solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
-    basis = make_basis(make_mesh(beam, N_ELEMENTS))
-    tip = solution[basis.nodal_dofs[0, -1]]
+    tip = tip_displacement(beam, solution, N_ELEMENTS)
     root_stress = bending_stress(beam, MATERIAL, solution, N_ELEMENTS, x=0)
     return tip, root_stress
 

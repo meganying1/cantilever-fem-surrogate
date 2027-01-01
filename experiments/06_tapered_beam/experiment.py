@@ -3,7 +3,7 @@
 from tabulate import tabulate
 
 from beam_design import analytical
-from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
+from beam_design.fem import bending_stress, solve_cantilever, tip_displacement
 from beam_design.geometry import Beam, Rectangle, TaperedBeam
 from beam_design.loads import TipLoad
 from beam_design.material import Material
@@ -43,7 +43,7 @@ def fem_tip_and_stress(
 ) -> tuple[float, float]:
     """Return FEM tip deflection (m) and stress at x (Pa)."""
     solution = solve_cantilever(beam, MATERIAL, LOAD, n_elements)
-    tip = solution[make_basis(make_mesh(beam, n_elements)).nodal_dofs[0, -1]]
+    tip = tip_displacement(beam, solution, n_elements)
     return tip, bending_stress(beam, MATERIAL, solution, n_elements, x)
 
 

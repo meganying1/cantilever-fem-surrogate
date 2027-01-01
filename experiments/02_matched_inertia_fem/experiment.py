@@ -4,8 +4,7 @@ from math import pi
 
 from tabulate import tabulate
 
-from beam_design.analytical import tip_deflection
-from beam_design.fem import make_basis, make_mesh, solve_cantilever
+from beam_design import analytical, fem
 from beam_design.geometry import Beam, Circle, HollowCircle, Rectangle
 from beam_design.loads import TipLoad
 from beam_design.material import Material
@@ -31,17 +30,14 @@ def main() -> None:
         ("Hollow circle", Beam(LENGTH_M, hollow_circle)),
     )
 
-    # The beams use the same span and mesh, so the tip index is shared.
-    basis = make_basis(make_mesh(beams[0][1], N_ELEMENTS))
-    tip_dof = basis.nodal_dofs[0, -1]
     rows = []
     fem_tips_mm = []
     relative_differences = []
     for name, beam in beams:
-        solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
-        analytical_tip = tip_deflection(beam, MATERIAL, LOAD)
-        relative_differences.append(abs(solution[tip_dof] / analytical_tip - 1))
-        fem_tip_mm = solution[tip_dof] * 1000
+        fem_tip = fem.tip_deflection(beam, MATERIAL, LOAD, N_ELEMENTS)
+        analytical_tip = analytical.tip_deflection(beam, MATERIAL, LOAD)
+        relative_differences.append(abs(fem_tip / analytical_tip - 1))
+        fem_tip_mm = fem_tip * 1000
         analytical_tip_mm = analytical_tip * 1000
         fem_tips_mm.append(fem_tip_mm)
         rows.append((name, beam.cross_section.inertia, fem_tip_mm, analytical_tip_mm))

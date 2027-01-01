@@ -30,9 +30,7 @@ def make_beam(length: float, ratio: float) -> Beam | TaperedBeam:
 
 
 def fem_tip(beam: Beam | TaperedBeam, elements: int = ELEMENTS) -> float:
-    solution = fem.solve_cantilever(beam, MATERIAL, LOAD, elements)
-    basis = fem.make_basis(fem.make_mesh(beam, elements))
-    return float(solution[basis.nodal_dofs[0, -1]])
+    return fem.tip_deflection(beam, MATERIAL, LOAD, elements)
 
 
 def check_mesh() -> float:

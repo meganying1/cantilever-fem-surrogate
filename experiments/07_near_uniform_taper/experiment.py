@@ -5,7 +5,7 @@ from dataclasses import astuple
 from tabulate import tabulate
 
 from beam_design import analytical
-from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
+from beam_design.fem import bending_stress, solve_cantilever, tip_displacement
 from beam_design.geometry import (
     Beam,
     CChannel,
@@ -60,7 +60,7 @@ def results(beam: Beam | TaperedBeam) -> tuple[float, float, float, float]:
     """Return analytical tip, analytical peak stress, FEM tip and FEM peak stress."""
     x, stress = analytical.peak_bending_stress(beam, LOAD)
     solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
-    fem_tip = solution[make_basis(make_mesh(beam, N_ELEMENTS)).nodal_dofs[0, -1]]
+    fem_tip = tip_displacement(beam, solution, N_ELEMENTS)
     return (
         analytical.tip_deflection(beam, MATERIAL, LOAD),
         stress,

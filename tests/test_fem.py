@@ -4,7 +4,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from beam_design import analytical
+from beam_design import analytical, fem
 from beam_design.analytical import tip_deflection
 from beam_design.fem import (
     bending_stress,
@@ -12,6 +12,7 @@ from beam_design.fem import (
     make_mesh,
     solve_cantilever,
     stress_profile,
+    tip_displacement,
 )
 from beam_design.geometry import Beam, Rectangle, TaperedBeam, TSection
 from beam_design.loads import DistributedLoad, TipLoad
@@ -180,8 +181,7 @@ class TaperedBeamTests(unittest.TestCase):
         self.material = Material(70e9)
 
     def tip_error(self, n_elements):
-        solution = solve_cantilever(self.beam, self.material, TipLoad(10), n_elements)
-        tip = solution[make_basis(make_mesh(self.beam, n_elements)).nodal_dofs[0, -1]]
+        tip = fem.tip_deflection(self.beam, self.material, TipLoad(10), n_elements)
         return abs(tip / tip_deflection(self.beam, self.material, TipLoad(10)) - 1)
 
     def test_tip_deflection_converges(self):
@@ -245,13 +245,16 @@ class DistributedLoadTests(unittest.TestCase):
         expected = analytical.tip_deflection(beam, self.material, self.load)
         errors = []
         for n_elements in (8, 16, 32):
-            solution = solve_cantilever(beam, self.material, self.load, n_elements)
-            basis = make_basis(make_mesh(beam, n_elements))
-            tip = solution[basis.nodal_dofs[0, np.argmax(basis.mesh.p[0])]]
+            tip = fem.tip_deflection(beam, self.material, self.load, n_elements)
             errors.append(abs(tip / expected - 1))
         for coarse, fine in pairwise(errors):
             self.assertGreater(coarse / fine, 6)
         self.assertLess(errors[-1], 1e-6)
+
+    def test_tip_displacement_rejects_mismatched_solution(self):
+        solution = solve_cantilever(self.beam, self.material, self.load, 4)
+        with self.assertRaises(ValueError):
+            tip_displacement(self.beam, solution, 2)
 
     def test_rejects_scalar_force(self):
         with self.assertRaises(TypeError):

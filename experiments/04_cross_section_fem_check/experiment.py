@@ -3,7 +3,7 @@
 from tabulate import tabulate
 
 from beam_design import analytical
-from beam_design.fem import bending_stress, make_basis, make_mesh, solve_cantilever
+from beam_design.fem import bending_stress, solve_cantilever, tip_displacement
 from beam_design.geometry import (
     Beam,
     CChannel,
@@ -52,8 +52,7 @@ def compare(beam: Beam) -> tuple[float, float, float]:
     """Return FEM tip deflection (m), FEM peak root stress (Pa), and the largest
     relative difference from the analytical tip deflection and stresses."""
     solution = solve_cantilever(beam, MATERIAL, LOAD, N_ELEMENTS)
-    basis = make_basis(make_mesh(beam, N_ELEMENTS))
-    tip = solution[basis.nodal_dofs[0, -1]]
+    tip = tip_displacement(beam, solution, N_ELEMENTS)
     differences = [abs(tip / analytical.tip_deflection(beam, MATERIAL, LOAD) - 1)]
     for x in STRESS_POSITIONS_M:
         stress = bending_stress(beam, MATERIAL, solution, N_ELEMENTS, x)
