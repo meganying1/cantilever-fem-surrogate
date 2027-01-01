@@ -23,8 +23,12 @@ all three network runs.
 | 31 | Predict peak bending stress as the maximum moves away from the clamp. |
 | 32 | Select the lightest feasible beam under deflection and stress limits, verify picks with FEM, and compare timing. |
 
-The longer-term goal is to select the lightest feasible beam and check that
-the surrogate's choice satisfies the design limits.
+In [Experiment 32](experiments/32_design_optimization/README.md), the
+surrogates select the lightest feasible beam under deflection and stress
+limits and verify each choice with FEM: the length-scaled network stays
+100% feasible in range (within +0.18% of minimum mass), while regression
+remains the only safe model in stress extrapolation (+1.43% mass penalty)
+and screening 1,000 candidates runs over 4,400× faster than direct FEM.
 
 ## How FEM and machine learning connect
 
