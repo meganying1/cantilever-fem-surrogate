@@ -1,5 +1,7 @@
 """Compare stress recovery within an element and across mesh sizes."""
 
+from importlib import import_module
+
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -7,17 +9,16 @@ from beam_design import analytical
 from beam_design.fem import solve_cantilever, stress_profile
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import (  # ty: ignore[import-not-found]
-    BEAM,
-    DISTRIBUTED_LOAD,
-    MATERIAL,
-    MESHES,
-    N_ELEMENTS,
-    POINTS,
-    TIP_LOAD,
-    error_scale,
-    stress_error,
-)
+_exp = import_module("experiments.11_distributed_load_fem_error.experiment")
+BEAM = _exp.BEAM
+DISTRIBUTED_LOAD = _exp.DISTRIBUTED_LOAD
+MATERIAL = _exp.MATERIAL
+MESHES = _exp.MESHES
+N_ELEMENTS = _exp.N_ELEMENTS
+POINTS = _exp.POINTS
+TIP_LOAD = _exp.TIP_LOAD
+error_scale = _exp.error_scale
+stress_error = _exp.stress_error
 
 
 def plot_element_stress_error() -> None:

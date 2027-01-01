@@ -1,5 +1,7 @@
 """Compare equal-area section geometry, deflection and stress."""
 
+from importlib import import_module
+
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import patches
@@ -9,12 +11,11 @@ from beam_design import analytical
 from beam_design.geometry import Beam, Circle, HollowCircle
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import (  # ty: ignore[import-not-found]
-    LENGTH_M,
-    LOAD,
-    MATERIAL,
-    equal_area_sections,
-)
+_exp = import_module("experiments.05_equal_area_sections.experiment")
+LENGTH_M = _exp.LENGTH_M
+LOAD = _exp.LOAD
+MATERIAL = _exp.MATERIAL
+equal_area_sections = _exp.equal_area_sections
 
 ROW_SHADE = "#e2ecf1"
 BASELINE_COLOR = "#41464b"

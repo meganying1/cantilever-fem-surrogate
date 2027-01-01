@@ -1,6 +1,7 @@
 """Can a surrogate trained on tapered FEM beams predict sag at new lengths?"""
 
 from collections.abc import Iterable
+from importlib import import_module
 from typing import cast
 
 import numpy as np
@@ -16,7 +17,7 @@ from beam_design.ml import regression
 from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
 
-from .plot import plot_diagnostics  # ty: ignore[import-not-found]
+plot_diagnostics = import_module("experiments.26_fem_surrogate.plot").plot_diagnostics
 
 ROOT = Rectangle(0.020, 0.020)
 MATERIAL = Material(70e9)

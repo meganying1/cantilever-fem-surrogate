@@ -1,5 +1,7 @@
 """Compare geometric coverage and raw fits on the same nonrectangle validation rows."""
 
+from importlib import import_module
+
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -8,7 +10,9 @@ from beam_design.ml.regression import fit, predict
 from beam_design.ml.sections import coverage, load_splits
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import training_sets  # ty: ignore[import-not-found]
+training_sets = import_module(
+    "experiments.15_section_generalization.experiment"
+).training_sets
 
 LABELS = {
     "Circle": "Circle",

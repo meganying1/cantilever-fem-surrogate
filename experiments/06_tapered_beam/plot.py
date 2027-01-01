@@ -1,21 +1,22 @@
 """Plot equal-volume taper profiles and FEM convergence."""
 
+from importlib import import_module
+
 import matplotlib.pyplot as plt
 import numpy as np
 
 from beam_design import analytical
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import (  # ty: ignore[import-not-found]
-    CONVERGENCE_ELEMENTS,
-    LENGTH_M,
-    LOAD,
-    MATERIAL,
-    MEAN_HEIGHT_M,
-    TIP_TO_ROOT_RATIOS,
-    fem_tip_and_stress,
-    make_beam,
-)
+_exp = import_module("experiments.06_tapered_beam.experiment")
+CONVERGENCE_ELEMENTS = _exp.CONVERGENCE_ELEMENTS
+LENGTH_M = _exp.LENGTH_M
+LOAD = _exp.LOAD
+MATERIAL = _exp.MATERIAL
+MEAN_HEIGHT_M = _exp.MEAN_HEIGHT_M
+TIP_TO_ROOT_RATIOS = _exp.TIP_TO_ROOT_RATIOS
+fem_tip_and_stress = _exp.fem_tip_and_stress
+make_beam = _exp.make_beam
 
 
 def plot_profiles() -> None:

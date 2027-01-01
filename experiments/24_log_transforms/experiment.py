@@ -13,7 +13,7 @@ from beam_design.ml import neural_network as nn
 from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
 
-from .plot import plot_sweep  # ty: ignore[import-not-found]
+plot_sweep = import_module("experiments.24_log_transforms.plot").plot_sweep
 
 SEEDS = (0, 1, 2)
 SCALES = pd.Series([1e3, 1e-6], index=TARGET_COLUMNS)

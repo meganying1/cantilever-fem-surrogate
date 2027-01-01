@@ -1,5 +1,6 @@
 """Compare width and height taper on seven near-clamp stress profiles."""
 
+from importlib import import_module
 from typing import TypedDict
 
 import matplotlib.pyplot as plt
@@ -11,13 +12,12 @@ from beam_design import analytical
 from beam_design.geometry import TaperedBeam
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import (  # ty: ignore[import-not-found]
-    LENGTH_M,
-    LOAD,
-    SECTIONS,
-    TIP_TO_ROOT_RATIO,
-    tapered_tip,
-)
+_exp = import_module("experiments.08_single_direction_taper.experiment")
+LENGTH_M = _exp.LENGTH_M
+LOAD = _exp.LOAD
+SECTIONS = _exp.SECTIONS
+TIP_TO_ROOT_RATIO = _exp.TIP_TO_ROOT_RATIO
+tapered_tip = _exp.tapered_tip
 
 # Group sections by whether their height-taper peak moves away from the clamp.
 PANEL_ORDER = (

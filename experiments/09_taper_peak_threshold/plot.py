@@ -1,6 +1,7 @@
 """Test the analytical taper threshold against sampled FEM peak locations."""
 
 from collections import defaultdict
+from importlib import import_module
 from math import cos, pi, sin
 
 import matplotlib.pyplot as plt
@@ -10,13 +11,12 @@ from matplotlib.transforms import offset_copy
 from beam_design.geometry import Rectangle, TaperedBeam
 from experiments.plotting import COLORS, save, setup
 
-from .experiment import (  # ty: ignore[import-not-found]
-    LENGTH_M,
-    OFFSETS,
-    PARTS,
-    ROOT,
-    fem_peak,
-)
+_exp = import_module("experiments.09_taper_peak_threshold.experiment")
+LENGTH_M = _exp.LENGTH_M
+OFFSETS = _exp.OFFSETS
+PARTS = _exp.PARTS
+ROOT = _exp.ROOT
+fem_peak = _exp.fem_peak
 
 CONFIGURATIONS = {
     1.0: (r"Fixed width ($r_b=1$)", COLORS[0]),

@@ -1,6 +1,7 @@
 """Separate missing wall thickness from limitations of a log-linear model."""
 
 from dataclasses import asdict
+from importlib import import_module
 
 import numpy as np
 import pandas as pd
@@ -16,7 +17,9 @@ from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
 from beam_design.ml.evaluation import regression_metrics
 
-from .plot import plot_errors, plot_sweep  # ty: ignore[import-not-found]
+_plot = import_module("experiments.23_wall_thickness.plot")
+plot_errors = _plot.plot_errors
+plot_sweep = _plot.plot_sweep
 
 BASE = ["length_m", "width_m", "height_m", "force_n", "youngs_modulus_pa"]
 THICKNESS = "wall_thickness_m"
