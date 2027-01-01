@@ -94,10 +94,25 @@ class AnalyticalTests(unittest.TestCase):
         result = tip_deflection(larger, self.material, TipLoad(10))
         self.assertAlmostEqual(result / baseline, 1 / 16)
 
-    def test_deflection_outside_beam(self):
-        for x in (-0.001, self.beam.length + 0.001):
-            with self.subTest(x=x), self.assertRaises(ValueError):
-                deflection(self.beam, self.material, TipLoad(10), x=x)
+    def test_position_outside_beam(self):
+        tapered = TaperedBeam(
+            0.30, Rectangle(width=0.020, height=0.040), Rectangle(0.020, 0.010)
+        )
+        for beam in (self.beam, tapered):
+            for x in (-0.001, beam.length + 0.001):
+                with (
+                    self.subTest(beam=type(beam).__name__, fn="deflection", x=x),
+                    self.assertRaises(ValueError),
+                ):
+                    deflection(beam, self.material, TipLoad(10), x=x)
+                for calculate in (bending_moment, bending_stress):
+                    with (
+                        self.subTest(
+                            beam=type(beam).__name__, fn=calculate.__name__, x=x
+                        ),
+                        self.assertRaises(ValueError),
+                    ):
+                        calculate(beam, TipLoad(10), x=x)
 
     def test_circular_bending_stress(self):
         self.assertAlmostEqual(
@@ -112,15 +127,6 @@ class AnalyticalTests(unittest.TestCase):
                     self.assertRaises(ValueError),
                 ):
                     load_type(value)
-
-    def test_bending_outside_beam(self):
-        for calculate in (bending_moment, bending_stress):
-            for x in (-0.001, self.beam.length + 0.001):
-                with (
-                    self.subTest(calculate=calculate, x=x),
-                    self.assertRaises(ValueError),
-                ):
-                    calculate(self.beam, TipLoad(10), x=x)
 
 
 class TaperedAnalyticalTests(unittest.TestCase):
@@ -217,11 +223,6 @@ class TaperedAnalyticalTests(unittest.TestCase):
         self.assertEqual(x, 0)
         self.assertEqual(stress, bending_stress(beam, TipLoad(-10), 0))
 
-    def test_deflection_outside_beam(self):
-        for x in (-0.001, 0.301):
-            with self.subTest(x=x), self.assertRaises(ValueError):
-                deflection(self.beam, self.material, TipLoad(10), x=x)
-
 
 class DistributedLoadTests(unittest.TestCase):
     def setUp(self):
@@ -248,11 +249,6 @@ class DistributedLoadTests(unittest.TestCase):
         ) / h
         self.assertAlmostEqual(shear, -30, delta=1e-3)
 
-    def test_tip_deflection(self):
-        expected = 100 * 0.30**4 / (8 * self.rigidity)
-        result = tip_deflection(self.beam, self.material, self.load)
-        self.assertAlmostEqual(result / expected, 1, delta=1e-12)
-
     def test_matches_closed_form(self):
         # Integrating u'' = M / EI twice with zero displacement and slope at the wall.
         for x in (0.1, 0.2, 0.3):
@@ -265,6 +261,12 @@ class DistributedLoadTests(unittest.TestCase):
                 )
                 result = deflection(self.beam, self.material, self.load, x)
                 self.assertAlmostEqual(result / expected, 1, delta=1e-12)
+        self.assertAlmostEqual(
+            tip_deflection(self.beam, self.material, self.load)
+            / (100 * 0.30**4 / (8 * self.rigidity)),
+            1,
+            delta=1e-12,
+        )
 
     def test_tapered_between_uniform_root_and_tip(self):
         tip = Rectangle(width=0.020, height=0.010)

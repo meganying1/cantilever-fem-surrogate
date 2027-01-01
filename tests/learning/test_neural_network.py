@@ -146,12 +146,19 @@ class NeuralNetworkTests(unittest.TestCase):
             ):
                 predict(invalid, fitted)
 
-    def test_constant_feature_or_target(self):
-        for column in ("force_n", "peak_stress_pa"):
+    def test_constant_columns_rejected_and_small_variation_allowed(self):
+        self.training["inertia_m4"] *= 1e-8
+        self.validation["inertia_m4"] *= 1e-8
+        self.train()
+        for column, value in (
+            ("force_n", 1.0),
+            ("peak_stress_pa", 1.0),
+            ("length_m", 0.3),
+        ):
             original = self.training.copy()
-            self.training[column] = 1.0
+            self.training[column] = value
             with (
-                self.subTest(column=column),
+                self.subTest(column=column, value=value),
                 self.assertRaisesRegex(ValueError, column),
             ):
                 self.train()
@@ -166,6 +173,9 @@ class NeuralNetworkTests(unittest.TestCase):
             self.train()
 
     def test_wrong_network_dimensions(self):
+        for width in (0, -4):
+            with self.subTest(width=width), self.assertRaises(ValueError):
+                NeuralNetwork(5, 2, (width,))
         for inputs, outputs, message in ((4, 2, "input size"), (5, 1, "output size")):
             self.model = NeuralNetwork(inputs, outputs, (8,))
             with (
@@ -202,14 +212,6 @@ class NeuralNetworkTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, name),
             ):
                 fit(self.model, self.training, self.validation, **settings)  # ty: ignore[invalid-argument-type]
-
-    def test_constant_decimal_rejected_but_small_variation_allowed(self):
-        self.training["inertia_m4"] *= 1e-8
-        self.validation["inertia_m4"] *= 1e-8
-        self.train()
-        self.training["length_m"] = 0.3
-        with self.assertRaisesRegex(ValueError, "length_m"):
-            self.train()
 
     def test_mixed_loads_require_explicit_features(self):
         self.training = add_distributed_loads(self.training)

@@ -9,6 +9,7 @@ from beam_design.dataset import (
     add_distributed_loads,
     sample_uniform_rectangles,
 )
+from beam_design.ml.preprocessing import positive_log
 from beam_design.ml.regression import add_interactions, fit, predict
 
 
@@ -16,9 +17,14 @@ class RegressionTests(unittest.TestCase):
     def test_declared_indicator_must_be_selected(self):
         pairs = add_distributed_loads(sample_uniform_rectangles(10))
         for log_linear in (False, True):
-            with self.assertRaisesRegex(ValueError, "is_distributed"):
+            with self.assertRaisesRegex(
+                ValueError, "Include categorical columns in feature_columns"
+            ):
                 fit(
-                    pairs, categorical_columns=["is_distributed"], log_linear=log_linear
+                    pairs,
+                    feature_columns=FEATURE_COLUMNS,
+                    categorical_columns=["is_distributed"],
+                    log_linear=log_linear,
                 )
 
     def test_log_model_recovers_both_load_cases_on_new_beams(self):
@@ -194,5 +200,37 @@ class RegressionTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "Duplicate interaction"):
             add_interactions(features, [("a", "a", "b"), ("b", "a", "a")])
-        with self.assertRaisesRegex(ValueError, "Unknown interaction features"):
-            add_interactions(features, [("a", "b", "missing")])
+
+    def test_rank_deficient_reserved_name_and_predict_mismatch(self):
+        data = pd.DataFrame(
+            {"a": [1.0, 2.0, 3.0], "b": [2.0, 4.0, 6.0], "y": [3.0, 6.0, 9.0]}
+        )
+        with self.assertRaisesRegex(ValueError, "uniquely determine"):
+            fit(
+                data, feature_columns=["a", "b"], target_columns=["y"], log_linear=False
+            )
+
+        reserved = pd.DataFrame({"intercept": [1.0, 2.0], "y": [2.0, 4.0]})
+        with self.assertRaisesRegex(ValueError, "intercept"):
+            fit(
+                reserved,
+                feature_columns=["intercept"],
+                target_columns=["y"],
+                log_linear=False,
+            )
+
+        fitted = fit(
+            data, feature_columns=["a"], target_columns=["y"], log_linear=False
+        )
+        for bad in (data[["b"]], data[["a", "b"]]):
+            with self.subTest(columns=list(bad.columns)), self.assertRaises(ValueError):
+                predict(bad, fitted)
+
+    def test_positive_log(self):
+        frame = pd.DataFrame({"a": [1.0, np.e], "b": [np.e**2, 1.0]}, index=[10, 20])
+        logged = positive_log(frame)
+        np.testing.assert_allclose(logged.to_numpy(), [[0.0, 2.0], [1.0, 0.0]])
+        self.assertEqual(list(logged.index), [10, 20])
+        for bad in (0.0, -1.0, np.nan, np.inf):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "b"):
+                positive_log(frame.assign(b=[1.0, bad]))

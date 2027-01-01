@@ -78,30 +78,41 @@ class DesignOptimizationTests(unittest.TestCase):
         self.assertLess(selected.loc["Under", "mass_diff_pct"], 0.0)
         self.assertGreater(selected.loc["Under", "false_accept_pct"], 0.0)
 
-    def test_summarize_structure(self):
+    def test_summarize_structure_and_aggregation(self):
         models = ("Direct 0", "Direct 1", "Scaled 0", "Scaled 1", "Regression")
-        rows = [
-            {
-                "spec_id": 0,
-                "regime": regime,
-                "length_m": 0.5,
-                "model": model,
-                "family": model.split()[0],
-                "opt_r": 0.3,
-                "chosen_r": 0.3,
-                "found": True,
-                "feasible": True,
-                "violation_pct": 0.0,
-                "mass_diff_pct": 0.0,
-                "false_accept_pct": 0.0,
-                "false_reject_pct": 0.0,
-            }
-            for regime in experiment.REGIMES
-            for model in models
-        ]
+        rows = []
+        for regime in experiment.REGIMES:
+            for model in models:
+                # Give Direct 0 and Direct 1 different values to verify seed averaging
+                # and absolute mass difference aggregation.
+                is_d0 = model == "Direct 0"
+                is_d1 = model == "Direct 1"
+                rows.append(
+                    {
+                        "spec_id": 0,
+                        "regime": regime,
+                        "length_m": 0.5,
+                        "model": model,
+                        "family": model.split()[0],
+                        "opt_r": 0.3,
+                        "chosen_r": 0.3,
+                        "found": True,
+                        "feasible": not is_d0,
+                        "violation_pct": 4.0 if is_d0 else 0.0,
+                        "mass_diff_pct": -2.0 if is_d0 else (6.0 if is_d1 else 0.0),
+                        "false_accept_pct": 10.0 if is_d0 else 0.0,
+                        "false_reject_pct": 0.0,
+                    }
+                )
         summary = experiment.summarize(pd.DataFrame(rows))
         self.assertEqual(summary.shape, (9, 7))
         self.assertEqual(
             list(summary.index.get_level_values("regime").unique()),
             list(experiment.REGIMES),
         )
+        direct = summary.loc[(experiment.REGIMES[0], "Direct")]
+        self.assertAlmostEqual(direct["feasible_pct"], 50.0)
+        self.assertAlmostEqual(direct["mean_viol_pct"], 2.0)
+        self.assertAlmostEqual(direct["max_viol_pct"], 4.0)
+        self.assertAlmostEqual(direct["abs_mass_diff_pct"], 4.0)
+        self.assertAlmostEqual(direct["false_accept_pct"], 5.0)

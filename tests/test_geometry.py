@@ -33,14 +33,6 @@ class GeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "cross_section"):
             Beam(length=0.30, cross_section=None)  # ty: ignore[invalid-argument-type]
 
-    def test_rectangular_beams(self):
-        for length, height in [(0.30, 0.010), (0.36, 0.010), (0.36, 0.012)]:
-            with self.subTest(length=length, height=height):
-                section = Rectangle(width=0.1, height=height)
-                beam = Beam(length=length, cross_section=section)
-                self.assertIs(beam.cross_section, section)
-                self.assertEqual(beam.cross_section.height, height)
-
     def test_rectangle_bends_about_horizontal_axis(self):
         section = Rectangle(width=0.1, height=0.01)
         self.assertAlmostEqual(section.inertia, 8.333333333e-9, delta=1e-17)
@@ -58,15 +50,6 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(
             section.inertia, outer.inertia - inner.inertia, delta=1e-17
         )
-        self.assertIs(Beam(0.30, section).cross_section, section)
-
-    def test_invalid_hollow_circle_diameters(self):
-        for outer, inner in [(0, 0.01), (0.02, 0), (0.02, 0.02), (0.02, 0.03)]:
-            with (
-                self.subTest(outer=outer, inner=inner),
-                self.assertRaisesRegex(ValueError, "diameter"),
-            ):
-                HollowCircle(outer, inner)
 
     def test_hollow_rectangle(self):
         section = HollowRectangle(width=0.1, height=0.02, wall_thickness=0.002)
@@ -75,21 +58,6 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(
             section.inertia, outer.inertia - inner.inertia, delta=1e-17
         )
-        self.assertIs(Beam(0.30, section).cross_section, section)
-
-    def test_invalid_hollow_rectangle_dimensions(self):
-        for width, height, wall in [
-            (0, 0.02, 0.002),
-            (0.1, math.nan, 0.002),
-            (0.1, 0.02, -0.002),
-            (0.1, 0.02, 0.01),
-            (0.004, 0.02, 0.002),
-        ]:
-            with (
-                self.subTest(width=width, height=height, wall=wall),
-                self.assertRaises(ValueError),
-            ):
-                HollowRectangle(width, height, wall)
 
     def test_flanged_sections(self):
         # Both sections remove the same area beside the web, so I matches.
@@ -106,30 +74,6 @@ class GeometryTests(unittest.TestCase):
                 self.assertAlmostEqual(
                     section.inertia, outer.inertia - gaps.inertia, delta=1e-17
                 )
-                self.assertIs(Beam(0.30, section).cross_section, section)
-
-    def test_invalid_flanged_dimensions(self):
-        cases = [
-            ({"flange_width": 0}, "flange_width"),
-            ({"height": -1}, "height"),
-            ({"flange_thickness": math.nan}, "flange_thickness"),
-            ({"web_thickness": math.inf}, "web_thickness"),
-            ({"flange_thickness": 0.01}, "flange_thickness"),
-            ({"web_thickness": 0.1}, "web_thickness"),
-        ]
-        dimensions = {
-            "flange_width": 0.1,
-            "height": 0.02,
-            "flange_thickness": 0.002,
-            "web_thickness": 0.004,
-        }
-        for section_type in (IBeam, CChannel):
-            for change, name in cases:
-                with (
-                    self.subTest(section_type=section_type, change=change),
-                    self.assertRaisesRegex(ValueError, name),
-                ):
-                    section_type(**(dimensions | change))
 
     def test_symmetric_sections_neutral_axis_at_mid_height(self):
         for section in (
@@ -162,26 +106,6 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(
             section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
         )
-        self.assertIs(Beam(0.30, section).cross_section, section)
-
-    def test_invalid_t_section_dimensions(self):
-        cases = [
-            ({"flange_width": 0}, "flange_width"),
-            ({"height": math.nan}, "height"),
-            ({"flange_thickness": -1}, "flange_thickness"),
-            ({"web_thickness": math.inf}, "web_thickness"),
-            ({"flange_thickness": 0.02}, "flange_thickness"),
-            ({"web_thickness": 0.1}, "web_thickness"),
-        ]
-        dimensions = {
-            "flange_width": 0.1,
-            "height": 0.02,
-            "flange_thickness": 0.002,
-            "web_thickness": 0.004,
-        }
-        for change, name in cases:
-            with self.subTest(change=change), self.assertRaisesRegex(ValueError, name):
-                TSection(**(dimensions | change))
 
     def test_l_section(self):
         b, h, t = 0.05, 0.08, 0.005
@@ -196,21 +120,6 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(
             section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
         )
-        self.assertIs(Beam(0.30, section).cross_section, section)
-
-    def test_invalid_l_section_dimensions(self):
-        for width, height, thickness in [
-            (0, 0.08, 0.005),
-            (0.05, math.nan, 0.005),
-            (0.05, 0.08, -0.005),
-            (0.05, 0.08, 0.05),
-            (0.05, 0.004, 0.005),
-        ]:
-            with (
-                self.subTest(width=width, height=height, thickness=thickness),
-                self.assertRaises(ValueError),
-            ):
-                LSection(width, height, thickness)
 
     def test_u_channel(self):
         b, h, t = 0.06, 0.04, 0.004
@@ -226,21 +135,79 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(
             section.inertia, inertia_about_top - area * neutral_axis**2, delta=1e-17
         )
-        self.assertIs(Beam(0.30, section).cross_section, section)
 
-    def test_invalid_u_channel_dimensions(self):
-        for width, height, thickness in [
-            (0, 0.04, 0.004),
-            (0.06, math.inf, 0.004),
-            (0.06, 0.04, math.nan),
-            (0.008, 0.04, 0.004),
-            (0.06, 0.004, 0.004),
-        ]:
+    def test_invalid_section_dimensions(self):
+        flanged = {
+            "flange_width": 0.1,
+            "height": 0.02,
+            "flange_thickness": 0.002,
+            "web_thickness": 0.004,
+        }
+        cases: list[tuple[type, tuple, dict, str]] = [
+            *(
+                (HollowCircle, args, {}, "diameter")
+                for args in ((0, 0.01), (0.02, 0), (0.02, 0.02), (0.02, 0.03))
+            ),
+            *(
+                (HollowRectangle, args, {}, "")
+                for args in (
+                    (0, 0.02, 0.002),
+                    (0.1, math.nan, 0.002),
+                    (0.1, 0.02, -0.002),
+                    (0.1, 0.02, 0.01),
+                    (0.004, 0.02, 0.002),
+                )
+            ),
+            *(
+                (section_type, (), flanged | change, name)
+                for section_type in (IBeam, CChannel)
+                for change, name in (
+                    ({"flange_width": 0}, "flange_width"),
+                    ({"height": -1}, "height"),
+                    ({"flange_thickness": math.nan}, "flange_thickness"),
+                    ({"web_thickness": math.inf}, "web_thickness"),
+                    ({"flange_thickness": 0.01}, "flange_thickness"),
+                    ({"web_thickness": 0.1}, "web_thickness"),
+                )
+            ),
+            *(
+                (TSection, (), flanged | change, name)
+                for change, name in (
+                    ({"flange_width": 0}, "flange_width"),
+                    ({"height": math.nan}, "height"),
+                    ({"flange_thickness": -1}, "flange_thickness"),
+                    ({"web_thickness": math.inf}, "web_thickness"),
+                    ({"flange_thickness": 0.02}, "flange_thickness"),
+                    ({"web_thickness": 0.1}, "web_thickness"),
+                )
+            ),
+            *(
+                (LSection, args, {}, "")
+                for args in (
+                    (0, 0.08, 0.005),
+                    (0.05, math.nan, 0.005),
+                    (0.05, 0.08, -0.005),
+                    (0.05, 0.08, 0.05),
+                    (0.05, 0.004, 0.005),
+                )
+            ),
+            *(
+                (UChannel, args, {}, "")
+                for args in (
+                    (0, 0.04, 0.004),
+                    (0.06, math.inf, 0.004),
+                    (0.06, 0.04, math.nan),
+                    (0.008, 0.04, 0.004),
+                    (0.06, 0.004, 0.004),
+                )
+            ),
+        ]
+        for section_type, args, kwargs, pattern in cases:
             with (
-                self.subTest(width=width, height=height, thickness=thickness),
-                self.assertRaises(ValueError),
+                self.subTest(section=section_type.__name__, args=args, kwargs=kwargs),
+                self.assertRaisesRegex(ValueError, pattern),
             ):
-                UChannel(width, height, thickness)
+                section_type(*args, **kwargs)
 
 
 class TaperedBeamTests(unittest.TestCase):

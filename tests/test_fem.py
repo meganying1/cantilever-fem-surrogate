@@ -174,6 +174,20 @@ class BendingStressTests(unittest.TestCase):
             with self.subTest(x=x), self.assertRaisesRegex(ValueError, "x must be"):
                 bending_stress(self.beam, self.material, solution, 1, x)
 
+    def test_stress_profile_rejects_invalid_positions_and_solution(self):
+        solution = solve_cantilever(self.beam, self.material, TipLoad(self.force_n), 2)
+        for bad_positions in (
+            [],
+            np.array([[0.0, 0.1]]),
+            [-0.01, 0.1],
+            [0.1, self.beam.length + 0.01],
+            [math.nan],
+        ):
+            with self.subTest(positions=bad_positions), self.assertRaises(ValueError):
+                stress_profile(self.beam, self.material, solution, 2, bad_positions)
+        with self.assertRaises(ValueError):
+            stress_profile(self.beam, self.material, solution, 1, [0.0])
+
 
 class TaperedBeamTests(unittest.TestCase):
     def setUp(self):
