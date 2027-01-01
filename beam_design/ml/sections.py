@@ -7,6 +7,7 @@ from scipy.spatial import ConvexHull
 from ..dataset import FEATURE_COLUMNS, TARGET_COLUMNS, features_and_targets
 from ..dataset.sections import split_path
 from .evaluation import regression_metrics
+from .preprocessing import positive_log
 from .regression import fit, predict
 
 THEORY = pd.DataFrame(
@@ -74,13 +75,16 @@ def coverage(
     x = training[FEATURE_COLUMNS]
     y = validation[FEATURE_COLUMNS]
     if log:
-        x, y = np.log(x), np.log(y)
+        x, y = positive_log(x), positive_log(y)
     low, high = x.min(), x.max()
+    span = high - low
+    if (span <= 0).any() or not np.isfinite(span).all():
+        raise ValueError("Training features must have finite positive range.")
     # Unit ranges improve hull conditioning without changing convex membership.
-    hull = ConvexHull((x - low) / (high - low))
+    hull = ConvexHull((x - low) / span)
     normals = hull.equations[:, :-1]
     offsets = hull.equations[:, -1]
-    points = ((y - low) / (high - low)).to_numpy()
+    points = ((y - low) / span).to_numpy()
     inside = np.ones(len(y), dtype=bool)
     for start in range(0, len(points), 128):
         batch = points[start : start + 128]

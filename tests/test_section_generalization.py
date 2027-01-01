@@ -4,7 +4,11 @@ from importlib import import_module
 import numpy as np
 import pandas as pd
 
-from beam_design.dataset import FEATURE_COLUMNS, features_and_targets
+from beam_design.dataset import (
+    FEATURE_COLUMNS,
+    TARGET_COLUMNS,
+    features_and_targets,
+)
 from beam_design.dataset.sections import sample_sections, stratified_splits
 from beam_design.ml.regression import fit, predict
 from beam_design.ml.sections import THEORY, coverage
@@ -26,6 +30,10 @@ class SectionGeneralizationTests(unittest.TestCase):
                 list(coverage(train, val, log=log)),
                 ["inside hull", "ranges only", "outside ranges"],
             )
+        with self.assertRaises(ValueError):
+            coverage(train, val.assign(length_m=-1.0), log=True)
+        with self.assertRaises(ValueError):
+            coverage(train.assign(length_m=1.0), val, log=False)
 
     def test_matched_training_and_transfer(self):
         experiment = import_module("experiments.15_section_generalization.experiment")
@@ -51,8 +59,6 @@ class SectionGeneralizationTests(unittest.TestCase):
         self.assertTrue(plot.rectangle_match(rectangles).all())
 
     def test_error_summary_units_and_percentiles(self):
-        from beam_design.dataset import TARGET_COLUMNS
-
         experiment = import_module("experiments.15_section_generalization.experiment")
         actual = pd.DataFrame([[0.001, 1e6], [0.002, 2e6]], columns=TARGET_COLUMNS)
         predicted = pd.DataFrame([[0.004, 1e6], [-0.002, 12e6]], columns=TARGET_COLUMNS)
@@ -67,8 +73,6 @@ class SectionGeneralizationTests(unittest.TestCase):
             experiment.error_summary(actual, predicted.iloc[::-1])
 
     def test_coverage_metrics_normalize_before_or_after_aggregation(self):
-        from beam_design.dataset import TARGET_COLUMNS
-
         experiment = import_module("experiments.15_section_generalization.experiment")
         actual = pd.DataFrame(
             [[0.001, 1e6], [0.002, 2e6], [0.010, 10e6], [0.100, 100e6]],

@@ -104,6 +104,15 @@ class AnalyticalTests(unittest.TestCase):
             bending_stress(self.circle, TipLoad(-10), 0), -12e6 / math.pi
         )
 
+    def test_nonfinite_loads_rejected(self):
+        for load_type in (TipLoad, DistributedLoad):
+            for value in (math.nan, math.inf, -math.inf):
+                with (
+                    self.subTest(load_type=load_type, value=value),
+                    self.assertRaises(ValueError),
+                ):
+                    load_type(value)
+
     def test_bending_outside_beam(self):
         for calculate in (bending_moment, bending_stress):
             for x in (-0.001, self.beam.length + 0.001):

@@ -3,6 +3,11 @@ from numbers import Integral
 from typing import SupportsIndex
 
 
+def require_finite(name: str, value: float) -> None:
+    if not isfinite(value):
+        raise ValueError(f"{name} must be finite")
+
+
 def require_positive(name: str, value: float) -> None:
     if not isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be finite and positive")
