@@ -1,5 +1,6 @@
 """Evaluate fresh rectangular beams across progressively longer length intervals."""
 
+from collections.abc import Callable
 from itertools import pairwise
 
 import numpy as np
@@ -31,7 +32,9 @@ METRICS = (
 )
 
 
-def sample_band(bounds, rng, n=500):
+def sample_band(
+    bounds: tuple[float, float], rng: np.random.Generator, n: int = 500
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Draw only the outstanding count so acceptance rates include all attempts."""
     batches = []
     remaining = n
@@ -43,7 +46,7 @@ def sample_band(bounds, rng, n=500):
     return draws, draws[valid_designs(draws)].reset_index(drop=True)
 
 
-def evaluation_sets(training):
+def evaluation_sets(training: pd.DataFrame) -> dict[str, pd.DataFrame]:
     groups = {}
     diagnostics = []
     for bounds, stream in zip(
@@ -73,7 +76,7 @@ def evaluation_sets(training):
     return groups
 
 
-def score(actual, predicted):
+def score(actual: pd.DataFrame, predicted: pd.DataFrame) -> dict[str, float]:
     mae = regression_metrics(actual, predicted)["MAE (SI)"]
     # Ratio of sums avoids giving tiny deflections disproportionate influence.
     wape = 100 * mae / actual.abs().mean()
@@ -82,14 +85,20 @@ def score(actual, predicted):
     )
 
 
-def evaluate(training, validation, groups):
+def evaluate(
+    training: pd.DataFrame,
+    validation: pd.DataFrame,
+    groups: dict[str, pd.DataFrame],
+) -> pd.DataFrame:
     import torch
 
     from beam_design.ml import neural_network as nn
 
     records = []
 
-    def record(name, seed, predict):
+    def record(
+        name: str, seed: int, predict: Callable[[pd.DataFrame], pd.DataFrame]
+    ) -> None:
         for band, rows in groups.items():
             x, y = features_and_targets(rows)
             records.append(
@@ -120,7 +129,7 @@ def evaluate(training, validation, groups):
     return pd.DataFrame(records).set_index(["Band", "Model", "Seed"])
 
 
-def main():
+def main() -> None:
     training, validation = (
         pd.read_csv(split_path(DEFAULT_PATH, split))
         for split in ("train", "validation")
@@ -134,7 +143,7 @@ def main():
     plot_errors(means)
 
 
-def plot_errors(means):
+def plot_errors(means: pd.DataFrame) -> None:
     setup()
     fig, axes = plt.subplots(
         2, 2, figsize=(10.5, 6.4), sharex=True, layout="constrained"

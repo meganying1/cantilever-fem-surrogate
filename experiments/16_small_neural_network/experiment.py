@@ -23,7 +23,9 @@ LONG_LENGTH = 1.25
 SEEDS = (0, 1, 2)
 
 
-def paired_beams(training, validation):
+def paired_beams(
+    training: pd.DataFrame, validation: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Start inside both feature hulls and vary only L within beam theory limits."""
     inside = coverage(training, validation, log=False).eq("inside hull")
     inside &= coverage(training, validation, log=True).eq("inside hull")
@@ -35,7 +37,7 @@ def paired_beams(training, validation):
     return validation.loc[longer.index], longer
 
 
-def at_length(rows, length):
+def at_length(rows: pd.DataFrame, length: float | np.ndarray) -> pd.DataFrame:
     """Recompute both analytical magnitudes, holding all other inputs fixed."""
     beam = rows.assign(length_m=length)
     beam["tip_deflection_m"] = (
@@ -47,7 +49,9 @@ def at_length(rows, length):
     return beam
 
 
-def train_networks(training, validation):
+def train_networks(
+    training: pd.DataFrame, validation: pd.DataFrame
+) -> list[nn.FittedNeuralNetwork]:
     networks = []
     for seed in SEEDS:
         torch.manual_seed(seed)
@@ -65,7 +69,7 @@ def train_networks(training, validation):
     return networks
 
 
-def plot_losses(networks):
+def plot_losses(networks: list[nn.FittedNeuralNetwork]) -> None:
     setup()
     fig, ax = plt.subplots(figsize=(9, 4.5), layout="constrained")
     for label, attr in [
@@ -88,7 +92,13 @@ def plot_losses(networks):
     save(fig, __file__, "learning_curves")
 
 
-def plot_length_sweep(training, longer, raw, log, networks):
+def plot_length_sweep(
+    training: pd.DataFrame,
+    longer: pd.DataFrame,
+    raw: regression.FittedRegression,
+    log: regression.FittedRegression,
+    networks: list[nn.FittedNeuralNetwork],
+) -> None:
     """Select the beam by its analytical response, independently of model errors."""
     delta = longer.tip_deflection_m
     beam = longer.loc[[(delta - delta.median()).abs().idxmin()]]
@@ -192,7 +202,7 @@ def plot_length_sweep(training, longer, raw, log, networks):
     save(fig, __file__, "length_extrapolation")
 
 
-def main():
+def main() -> None:
     training, validation = (
         pd.read_csv(split_path(DEFAULT_PATH, split))
         for split in ("train", "validation")

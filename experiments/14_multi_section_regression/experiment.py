@@ -10,7 +10,7 @@ plot_section_errors = import_module(
 ).plot_section_errors
 
 
-def main():
+def main() -> None:
     setup()
     training, validation = load_splits()
     predictions = evaluate(training, validation)

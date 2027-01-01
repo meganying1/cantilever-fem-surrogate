@@ -2,6 +2,7 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 
 from beam_design.dataset import TARGET_COLUMNS
 from experiments.plotting import COLORS, save
@@ -17,7 +18,7 @@ SECTION_LABELS = {
 }
 
 
-def plot_section_errors(validation, raw):
+def plot_section_errors(validation: pd.DataFrame, raw: pd.DataFrame) -> None:
     actual = validation[TARGET_COLUMNS]
     # The sum of positive targets is also the total error of predicting zero.
     errors = (raw - actual).abs().groupby(validation.section, sort=False).sum()

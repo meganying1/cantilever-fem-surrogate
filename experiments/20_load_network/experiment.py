@@ -1,7 +1,9 @@
 """Does sharing a network across two load types increase validation MAE?"""
 
+from collections.abc import Iterable
 from importlib import import_module
 from math import ceil
+from typing import cast
 
 import pandas as pd
 import torch
@@ -24,18 +26,28 @@ SEPARATE = "Separate"
 METRICS = ["Deflection (mm)", "Stress (MPa)"]
 
 
-def loss_by_load(data, fitted):
+def loss_by_load(data: pd.DataFrame, fitted: nn.FittedNeuralNetwork) -> pd.Series:
     """Measure both targets at fixed weights using the shared training scales."""
     predicted = nn.predict(data[fitted.feature_means.index], fitted)
     residuals = (predicted - data[TARGET_COLUMNS]) / fitted.target_stds
     return residuals.pow(2).mean(axis=1).groupby(data[loads.FLAG]).mean()
 
 
-def score_run(training, validation, depth, seed, *, epochs, history=None):
+def score_run(
+    training: pd.DataFrame,
+    validation: pd.DataFrame,
+    depth: int,
+    seed: int,
+    *,
+    epochs: int,
+    history: list[tuple[int, int, str, str, float]] | None = None,
+) -> list[tuple[int, int, str, str, float, float]]:
     """Compare each specialist with the shared network at two training budgets."""
-    records = []
+    records: list[tuple[int, int, str, str, float, float]] = []
 
-    def record_errors(valid, fitted, name):
+    def record_errors(
+        valid: pd.DataFrame, fitted: nn.FittedNeuralNetwork, name: str
+    ) -> None:
         predictions = nn.predict(valid[fitted.feature_means.index], fitted)
         for load, rows in valid.groupby(loads.FLAG):
             metrics = regression_metrics(
@@ -46,7 +58,7 @@ def score_run(training, validation, depth, seed, *, epochs, history=None):
                 (
                     depth,
                     seed,
-                    LOADS[load],
+                    LOADS[cast(int, load)],
                     name,
                     mae.tip_deflection_m,
                     mae.peak_stress_pa,
@@ -57,7 +69,7 @@ def score_run(training, validation, depth, seed, *, epochs, history=None):
         if history is not None and depth == CURVE_DEPTH:
             for split, data in (("Training", training), ("Validation", validation)):
                 for flag, mse in loss_by_load(data, fitted).items():
-                    history.append((seed, epoch, LOADS[flag], split, mse))
+                    history.append((seed, epoch, LOADS[cast(int, flag)], split, mse))
         if epoch == epochs // 2:
             record_errors(validation, fitted, SHARED_EQUAL_UPDATES)
 
@@ -88,8 +100,14 @@ def score_run(training, validation, depth, seed, *, epochs, history=None):
 
 
 def evaluate(
-    training, validation, *, depths=DEPTHS, seeds=SEEDS, epochs=200, history=None
-):
+    training: pd.DataFrame,
+    validation: pd.DataFrame,
+    *,
+    depths: Iterable[int] = DEPTHS,
+    seeds: Iterable[int] = SEEDS,
+    epochs: int = 200,
+    history: list[tuple[int, int, str, str, float]] | None = None,
+) -> pd.DataFrame:
     train_tip, _, _ = loads.validate_paired_splits(training, validation)
     separate_steps = epochs * ceil(len(train_tip) / BATCH_SIZE)
     shared_steps = (epochs // 2) * ceil(len(training) / BATCH_SIZE)
@@ -108,7 +126,9 @@ def evaluate(
     return pd.DataFrame(records, columns=["Depth", "Seed", "Load", "Model", *METRICS])
 
 
-def paired_differences(errors, *, seeds=SEEDS):
+def paired_differences(
+    errors: pd.DataFrame, *, seeds: Iterable[int] = SEEDS
+) -> dict[str, pd.DataFrame]:
     """Subtract the matching separate MAE for every depth, load and seed."""
     paired = errors.set_index(["Depth", "Load", "Seed", "Model"])[METRICS].unstack(
         "Model"
@@ -134,7 +154,7 @@ def paired_differences(errors, *, seeds=SEEDS):
     }
 
 
-def report(errors, differences):
+def report(errors: pd.DataFrame, differences: dict[str, pd.DataFrame]) -> None:
     print("Validation MAE by run")
     print(errors.to_string(index=False, float_format="{:.5f}".format))
     print("Mean validation MAE across seeds")
@@ -154,7 +174,7 @@ def report(errors, differences):
         print(delta.gt(0).groupby(level=["Depth", "Load"]).sum().to_string())
 
 
-def plot_differences(differences):
+def plot_differences(differences: dict[str, pd.DataFrame]) -> None:
     """Show seed variation and mean differences on common scales within each target."""
     setup()
     fig, axes = plt.subplots(
@@ -200,7 +220,9 @@ def plot_differences(differences):
     save(fig, __file__, "sharing_effect")
 
 
-def plot_learning_curves(history):
+def plot_learning_curves(
+    history: list[tuple[int, int, str, str, float]],
+) -> None:
     """Compare training and validation at the same epoch for each load."""
     losses = pd.DataFrame(history, columns=["Seed", "Epoch", "Load", "Split", "MSE"])
     means = (
@@ -237,7 +259,7 @@ def plot_learning_curves(history):
     save(fig, __file__, "learning_curves")
 
 
-def main():
+def main() -> None:
     torch.set_num_threads(1)
     history = []
     errors = evaluate(*loads.load_splits(), history=history)

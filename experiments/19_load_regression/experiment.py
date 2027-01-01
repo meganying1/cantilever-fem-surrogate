@@ -10,14 +10,14 @@ from beam_design.dataset import (
     split_path,
 )
 from beam_design.ml.evaluation import regression_metrics
-from beam_design.ml.regression import fit, predict
+from beam_design.ml.regression import FittedRegression, fit, predict
 from beam_design.ml.sections import coverage
 
 FLAG = "is_distributed"
 UNITS = pd.Series({"tip_deflection_m": 1e3, "peak_stress_pa": 1e-6})
 
 
-def paired_indices(data):
+def paired_indices(data: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     """Match the two loads by physical inputs, independent of CSV row order."""
     if not data[FLAG].isin([0, 1]).all() or not data.index.is_unique:
         raise ValueError("Expected binary load indicators and unique row indices.")
@@ -30,12 +30,14 @@ def paired_indices(data):
     return tip, uniform
 
 
-def load_gap(values, tip, uniform):
+def load_gap(values: pd.DataFrame, tip: pd.Series, uniform: pd.Series) -> np.ndarray:
     """Subtract uniform from tip responses after matching the beam designs."""
     return values.loc[tip.values].to_numpy() - values.loc[uniform.values].to_numpy()
 
 
-def fit_models(training):
+def fit_models(
+    training: pd.DataFrame,
+) -> dict[tuple[str, bool], FittedRegression]:
     """Fit each model with and without the load indicator."""
     models = {}
     for model, log_linear in (("Raw", False), ("Log", True)):
@@ -51,12 +53,14 @@ def fit_models(training):
     return models
 
 
-def model_predictions(data, fitted):
+def model_predictions(data: pd.DataFrame, fitted: FittedRegression) -> pd.DataFrame:
     columns = [*FEATURE_COLUMNS, *fitted.categorical_columns]
     return predict(data[columns], fitted)
 
 
-def validate_paired_splits(training, validation):
+def validate_paired_splits(
+    training: pd.DataFrame, validation: pd.DataFrame
+) -> tuple[pd.Series, pd.Series, pd.Series]:
     """Verify paired loads in both splits and reject shared beam designs."""
     train_tip, _ = paired_indices(training)
     tip, uniform = paired_indices(validation)
@@ -65,7 +69,9 @@ def validate_paired_splits(training, validation):
     return train_tip, tip, uniform
 
 
-def evaluate(training, validation):
+def evaluate(
+    training: pd.DataFrame, validation: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[tuple[str, bool], pd.DataFrame]]:
     """Score both regression families with and without the load indicator."""
     _, tip, uniform = validate_paired_splits(training, validation)
 
@@ -122,16 +128,16 @@ def evaluate(training, validation):
     return errors, checks, coefficients
 
 
-def load_splits():
+def load_splits() -> tuple[pd.DataFrame, pd.DataFrame]:
     paths = [split_path(LOADS_PATH, split) for split in ("train", "validation")]
     if not all(path.exists() for path in paths):
         raise FileNotFoundError(
             "Generate paired CSVs with python -m beam_design.dataset --loads"
         )
-    return tuple(map(pd.read_csv, paths))
+    return pd.read_csv(paths[0]), pd.read_csv(paths[1])
 
 
-def main():
+def main() -> None:
     training, validation = load_splits()
     errors, checks, weights = evaluate(training, validation)
     train = training[training[FLAG] == 0]

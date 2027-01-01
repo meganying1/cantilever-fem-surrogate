@@ -1,5 +1,6 @@
 """How does patience affect training cost and validation error on paired loads?"""
 
+from collections.abc import Iterable
 from importlib import import_module
 
 import pandas as pd
@@ -32,7 +33,9 @@ def simulate_early_stopping(
     return epoch, tracker.best_epoch
 
 
-def validation_mae(validation, fitted):
+def validation_mae(
+    validation: pd.DataFrame, fitted: nn.FittedNeuralNetwork
+) -> dict[str, float]:
     """Score the current weights in physical units for each load."""
     predictions = nn.predict(validation[FEATURES], fitted)
     errors = {}
@@ -45,11 +48,17 @@ def validation_mae(validation, fitted):
     return errors
 
 
-def train_seed(training, validation, seed, *, epochs=EPOCHS):
+def train_seed(
+    training: pd.DataFrame,
+    validation: pd.DataFrame,
+    seed: int,
+    *,
+    epochs: int = EPOCHS,
+) -> tuple[list[float], dict[int, dict[str, float]]]:
     """Train once and retain MAEs only at new validation MSE minima."""
-    checkpoints = {}
+    checkpoints: dict[int, dict[str, float]] = {}
 
-    def on_epoch_end(epoch, fitted):
+    def on_epoch_end(epoch: int, fitted: nn.FittedNeuralNetwork) -> None:
         if epoch == fitted.best_epoch:
             checkpoints[epoch] = validation_mae(validation, fitted)
 
@@ -68,7 +77,12 @@ def train_seed(training, validation, seed, *, epochs=EPOCHS):
     return fitted.validation_losses, checkpoints
 
 
-def evaluate(training, validation, *, seeds=SEEDS):
+def evaluate(
+    training: pd.DataFrame,
+    validation: pd.DataFrame,
+    *,
+    seeds: Iterable[int] = SEEDS,
+) -> tuple[pd.DataFrame, dict[int, list[float]]]:
     loads.validate_paired_splits(training, validation)
 
     records = []
@@ -96,7 +110,7 @@ def evaluate(training, validation, *, seeds=SEEDS):
     return results, histories
 
 
-def report(results):
+def report(results: pd.DataFrame) -> None:
     print("Validation scores at the selected checkpoints")
     print(results.to_string(float_format="{:.6g}".format))
     grouped = results.groupby(level="Patience")
@@ -108,7 +122,7 @@ def report(results):
     print(results["Missed MSE"].gt(0).groupby(level="Patience").sum().to_string())
 
 
-def plot_tradeoff(results):
+def plot_tradeoff(results: pd.DataFrame) -> None:
     fig, ax = plt.subplots(figsize=(8, 4), layout="constrained")
     ax.axhline(0, color="0.3", linestyle="--", linewidth=1.1)
     for patience, scores in results.groupby(level="Patience"):
@@ -139,7 +153,7 @@ def plot_tradeoff(results):
     save(fig, __file__, "training_cost")
 
 
-def plot_mae(results):
+def plot_mae(results: pd.DataFrame) -> None:
     fig, axes = plt.subplots(
         2, 2, figsize=(10, 6.5), sharex=True, sharey="row", layout="constrained"
     )
@@ -175,7 +189,7 @@ def plot_mae(results):
     save(fig, __file__, "validation_mae")
 
 
-def plot_example(losses):
+def plot_example(losses: list[float]) -> None:
     """Zoom in on the patience-10 decision that motivated this experiment."""
     stop, best = simulate_early_stopping(losses, 10)
     curve = pd.Series(losses, index=range(1, len(losses) + 1))
@@ -214,7 +228,7 @@ def plot_example(losses):
     save(fig, __file__, "patience_example")
 
 
-def main():
+def main() -> None:
     torch.set_num_threads(1)
     results, histories = evaluate(*loads.load_splits())
     report(results)

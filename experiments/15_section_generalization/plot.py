@@ -4,6 +4,7 @@ from importlib import import_module
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 
 from beam_design.dataset import RANGES, features_and_targets
 from beam_design.ml.regression import fit, predict
@@ -32,14 +33,14 @@ REGIONS = {
 TARGETS = ["Tip deflection (mm)", "Peak stress (MPa)"]
 
 
-def rectangle_match(beams):
+def rectangle_match(beams: pd.DataFrame) -> pd.Series:
     """Test dimension feasibility independently of the sampled five-input hull."""
     c = beams.extreme_fiber_m.abs()
     width = 1.5 * beams.inertia_m4 / c**3
     return (2 * c).between(*RANGES["height_m"]) & width.between(*RANGES["width_m"])
 
 
-def plot_features(beams):
+def plot_features(beams: pd.DataFrame) -> pd.Index:
     inside = rectangle_match(beams)
     pct = 100 * (~inside).groupby(beams.section).mean().sort_values(ascending=False)
     fig, (ax, bars) = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
@@ -107,7 +108,9 @@ MARKERS = [
 ]
 
 
-def plot_strategies(errors, sections, order):
+def plot_strategies(
+    errors: dict[str, pd.DataFrame], sections: pd.Series, order: pd.Index
+) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(11, 6), sharey=True, layout="constrained")
     rows = np.arange(len(order))
     baseline, *mixed = errors.items()
@@ -128,7 +131,7 @@ def plot_strategies(errors, sections, order):
     save(fig, __file__, "training_strategies")
 
 
-def plot_coverage(errors, groups):
+def plot_coverage(errors: dict[str, pd.DataFrame], groups: pd.Series) -> None:
     fig, axes = plt.subplots(
         1, 2, figsize=(11.5, 4.5), sharey=True, layout="constrained"
     )
@@ -156,7 +159,7 @@ def plot_coverage(errors, groups):
     save(fig, __file__, "coverage_errors")
 
 
-def main():
+def main() -> None:
     setup()
     training, validation = load_splits()
     cohorts = training_sets(training)

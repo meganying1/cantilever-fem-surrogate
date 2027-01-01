@@ -7,7 +7,7 @@ from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.sections import coverage, evaluate, load_splits
 
 
-def balanced_sample(training, size, seed=15):
+def balanced_sample(training: pd.DataFrame, size: int, seed: int = 15) -> pd.DataFrame:
     groups = list(training.groupby("section", sort=False))
     count, extra = divmod(size, len(groups))
     return pd.concat(
@@ -18,7 +18,7 @@ def balanced_sample(training, size, seed=15):
     )
 
 
-def training_sets(training):
+def training_sets(training: pd.DataFrame) -> dict[str, pd.DataFrame]:
     rectangles = training[training.section == "Rectangle"]
     return {
         "rectangles": rectangles,
@@ -27,7 +27,7 @@ def training_sets(training):
     }
 
 
-def error_summary(actual, predicted):
+def error_summary(actual: pd.DataFrame, predicted: pd.DataFrame) -> pd.DataFrame:
     """Per-target errors in mm and MPa on matching validation rows."""
     validate_predictions(actual, predicted)
     absolute = (actual - predicted).abs() * [1e3, 1e-6]
@@ -46,7 +46,9 @@ def error_summary(actual, predicted):
     )
 
 
-def coverage_metrics(actual, predicted, groups):
+def coverage_metrics(
+    actual: pd.DataFrame, predicted: pd.DataFrame, groups: pd.Series
+) -> pd.DataFrame:
     """Compare physical and percentage errors using the same beams per region."""
     validate_predictions(actual, predicted)
     if not actual.index.equals(groups.index) or groups.isna().any():
@@ -72,7 +74,7 @@ def coverage_metrics(actual, predicted, groups):
     )
 
 
-def main():
+def main() -> None:
     training, validation = load_splits()
     cohorts = training_sets(training)
     rectangles = cohorts["rectangles"]

@@ -25,7 +25,7 @@ WIDTH = 32
 SEEDS = (0, 1, 2)
 
 
-def main():
+def main() -> None:
     training, validation = (
         pd.read_csv(split_path(DEFAULT_PATH, split))
         for split in ("train", "validation")
@@ -85,7 +85,9 @@ def main():
     plot_errors(errors.sort_index(), groups)
 
 
-def plot_losses(histories):
+def plot_losses(
+    histories: dict[int, list[tuple[list[float], list[float]]]],
+) -> None:
     """Use identical axes and the seed ranges from Experiment 16."""
     fig, axes = plt.subplots(
         1, len(DEPTHS[1:]), figsize=(11.5, 4.3), sharey=True, layout="constrained"
@@ -141,7 +143,7 @@ def plot_losses(histories):
     save(fig, __file__, "learning_curves")
 
 
-def plot_errors(errors, groups):
+def plot_errors(errors: pd.DataFrame, groups: dict[str, pd.DataFrame]) -> None:
     """Compare each run with the mean across seeds at the same depth."""
     fig, axes = plt.subplots(
         2, 3, figsize=(11.5, 6.5), sharex=True, layout="constrained"

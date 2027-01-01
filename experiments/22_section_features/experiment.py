@@ -14,7 +14,7 @@ MODELS = {
 }
 
 
-def prepare(data):
+def prepare(data: pd.DataFrame) -> pd.DataFrame:
     """Use the bounding box of each solid section, preserving the split indices."""
     rows = data.loc[data.section.isin(["Rectangle", "Circle"])].copy()
     circle = rows.section == "Circle"
@@ -24,7 +24,9 @@ def prepare(data):
     return rows
 
 
-def compare(training, validation):
+def compare(
+    training: pd.DataFrame, validation: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     predictions = {}
     weights = {}
     for name, columns in MODELS.items():
@@ -39,7 +41,7 @@ def compare(training, validation):
     return pd.concat(weights, names=["model", "feature"]), metrics
 
 
-def main():
+def main() -> None:
     training, validation = map(prepare, load_splits())
     weights, metrics = compare(training, validation)
     print(
