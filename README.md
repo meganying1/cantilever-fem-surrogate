@@ -11,7 +11,7 @@ with two load types, a six-coefficient regression fit a separate quadratic
 curve in log space for each load. It achieved lower deflection MAE than
 all three network runs.
 
-[Setup](#setup) · [Experiment index](#experiments) · [Latest results](experiments/29_taper_curvature/README.md)
+[Setup](#setup) · [Experiment index](#experiments)
 
 | Experiments | What changes |
 | --- | --- |
@@ -19,14 +19,14 @@ all three network runs.
 | 12–18 | Train regression models and neural networks on analytical deflection and stress labels. Test transfer to new sections and longer beams. |
 | 19–21 | Compare tip and distributed loads at equal total force, then test network sharing and early stopping. |
 | 22–25 | Vary the geometry inputs, wall thickness information and log transformations. |
-| 26–29 | Train on FEM tip deflections and test whether known length scaling and load-specific taper relationships improve predictions. |
+| 26–30 | Train on FEM tip deflections; test known length scaling, load-specific taper relationships and extrapolation outside the training taper range. |
 
 The longer-term goal is to select the lightest feasible beam and check that
 the surrogate's choice satisfies the design limits.
 
 ## How FEM and machine learning connect
 
-In Experiments 26–29, a cubic Hermite finite element model (FEM) generates
+In Experiments 26–30, a cubic Hermite finite element model (FEM) generates
 the downward tip deflections used for training. Only the surrogate learns
 from the data. I check the solver at the longest beam length by refining
 the mesh and independently integrating the beam equation. Both methods
@@ -48,7 +48,7 @@ linearly along the beam. Here $r$ is the tip-to-root height ratio,
 $t$ is 0 for a tip load and 1 for a uniform load along the span,
 $F$ is total force, $L$ is length, $E$ is Young's modulus and
 $I_{\mathrm{root}}$ is the root section's second moment of area.
-Experiment 27 uses tip loads only. Experiments 28–29 add uniform loading
+Experiment 27 uses tip loads only. Experiments 28–30 add uniform loading
 and test how the learned taper relationship changes with load type.
 
 This workflow could extend to geometries where repeated simulations are
@@ -98,6 +98,12 @@ expensive. We haven't measured whether a surrogate saves time for these beams.
   The longer beams extend beyond the training lengths. The new taper
   ratios test interpolation within the training range.
 
+- **Extrapolating the taper factor changed the model ranking.** In
+  [Experiment 30](experiments/30_taper_extrapolation/README.md), training on
+  ratios from 0.4 to 0.8 and holding test lengths fixed across taper regions
+  left separate curvatures with the lowest MAE in every group. Outside
+  the training ratios, the linear interaction also beat the mean network.
+
 ![Tip deflection errors for quadratic regression and the neural network](figures/29_taper_curvature/curvature_errors.png)
 
 At a height ratio of 0.625, the shared quadratic fit (orange) overpredicts
@@ -109,14 +115,14 @@ network mean and bars show one sample standard deviation across three seeds.
 ## Setup
 
 Use Python 3.12 or later. From the repository root on macOS or Linux,
-install the full environment and run Experiment 29. It generates its own
-FEM data, checks the mesh, fits the models and saves the figure.
+install the full environment and run Experiment 30. It generates its own
+FEM data, checks the mesh, fits the models and saves the figures.
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[solver,data,experiments,learning,dev]"
-python -m experiments.29_taper_curvature.experiment
+python -m experiments.30_taper_extrapolation.experiment
 ```
 
 For Experiments 01–15, 19 and 22 or the core tests alone, omit
@@ -124,8 +130,8 @@ For Experiments 01–15, 19 and 22 or the core tests alone, omit
 
 ## Datasets
 
-Experiments 01–11 and 23–29 need no generated CSVs. Experiments 23–25
-generate hollow rectangles in memory. Experiments 26–29 build their own
+Experiments 01–11 and 23–30 need no generated CSVs. Experiments 23–25
+generate hollow rectangles in memory. Experiments 26–30 build their own
 length and taper grids and solve for FEM labels during each run.
 
 For Experiments 12–22, run the relevant command below. Each writes a full
@@ -261,7 +267,7 @@ mean validation MSE 0.84% above the full-run minimum averaged across seeds.
 </details>
 
 <details>
-<summary>26–29 · FEM surrogates for tapered beams</summary>
+<summary>26–30 · FEM surrogates for tapered beams</summary>
 
 | Folder | Question |
 | --- | --- |
@@ -269,6 +275,7 @@ mean validation MSE 0.84% above the full-run minimum averaged across seeds.
 | [`27_taper_generalization`](experiments/27_taper_generalization/README.md) | Does enforcing cubic length scaling improve predictions at unseen taper ratios? |
 | [`28_taper_loads`](experiments/28_taper_loads/README.md) | Does a load-by-taper interaction improve predictions for tip and distributed loads? |
 | [`29_taper_curvature`](experiments/29_taper_curvature/README.md) | Can separate quadratic taper curves for each load type outperform the network? |
+| [`30_taper_extrapolation`](experiments/30_taper_extrapolation/README.md) | How well do the models extrapolate beyond the range of training taper ratios? |
 
 </details>
 
