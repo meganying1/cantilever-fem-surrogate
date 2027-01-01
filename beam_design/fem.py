@@ -80,13 +80,12 @@ def _assemble(
     return K, f
 
 
-def solve_cantilever(
+def _solve(
     beam: Beam | TaperedBeam,
     material: Material,
     load: Load,
     n_elements: int | np.integer,
-) -> np.ndarray:
-    """Return the full Hermite vector of displacements (m) and slopes (rad)."""
+) -> tuple[Basis, np.ndarray]:
     mesh = make_mesh(beam, n_elements)
     basis = make_basis(mesh)
     K, f = _assemble(basis, beam, material, load)
@@ -105,6 +104,17 @@ def solve_cantilever(
     solution = solve(*condensed)
     if not isinstance(solution, np.ndarray):
         raise RuntimeError("Expected a displacement vector from the linear solve.")
+    return basis, solution
+
+
+def solve_cantilever(
+    beam: Beam | TaperedBeam,
+    material: Material,
+    load: Load,
+    n_elements: int | np.integer,
+) -> np.ndarray:
+    """Return the full Hermite vector of displacements (m) and slopes (rad)."""
+    _, solution = _solve(beam, material, load, n_elements)
     return solution
 
 
@@ -117,7 +127,8 @@ def tip_displacement(
         raise ValueError(
             f"Expected a solution of shape ({basis.N},) for {n_elements} elements."
         )
-    return float(solution[basis.nodal_dofs[0, -1]])
+    tip_node = np.argmax(basis.mesh.p[0])
+    return float(solution[basis.nodal_dofs[0, tip_node]])
 
 
 def tip_deflection(
@@ -127,8 +138,9 @@ def tip_deflection(
     n_elements: int | np.integer,
 ) -> float:
     """Solve the cantilever and return tip displacement in meters, positive downward."""
-    solution = solve_cantilever(beam, material, load, n_elements)
-    return tip_displacement(beam, solution, n_elements)
+    basis, solution = _solve(beam, material, load, n_elements)
+    tip_node = np.argmax(basis.mesh.p[0])
+    return float(solution[basis.nodal_dofs[0, tip_node]])
 
 
 def bending_stress(
