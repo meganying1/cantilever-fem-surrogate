@@ -27,6 +27,10 @@ $S=6|F|L/(b h_{root}^2)$. Let $g=|\sigma|_{max}/S$.
 | C · Piecewise regression | $r$ | $\ln \hat g=w[\max(0,\ln(0.5/r))]^2$ |
 
 B and C multiply their predicted factor by $S$ to recover stress.
+A matches the original length-and-taper network from
+[Experiment 26](../26_fem_surrogate/README.md), and B matches the taper-only
+(length-scaled) network from
+[Experiment 27](../27_taper_generalization/README.md).
 C fits one coefficient by least squares in log space. It enforces a
 flat branch at and above 0.5 and zero slope at the transition.
 
