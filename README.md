@@ -20,6 +20,7 @@ all three network runs.
 | 19–21 | Compare tip and distributed loads at equal total force, then test network sharing and early stopping. |
 | 22–25 | Vary the geometry inputs, wall thickness information and log transformations. |
 | 26–30 | Train on FEM tip deflections; test known length scaling, load-specific taper relationships and extrapolation outside the training taper range. |
+| 31 | Predict peak bending stress as the maximum moves away from the clamp. |
 
 The longer-term goal is to select the lightest feasible beam and check that
 the surrogate's choice satisfies the design limits.
@@ -130,8 +131,8 @@ For Experiments 01–15, 19 and 22 or the core tests alone, omit
 
 ## Datasets
 
-Experiments 01–11 and 23–30 need no generated CSVs. Experiments 23–25
-generate hollow rectangles in memory. Experiments 26–30 build their own
+Experiments 01–11 and 23–31 need no generated CSVs. Experiments 23–25
+generate hollow rectangles in memory. Experiments 26–31 build their own
 length and taper grids and solve for FEM labels during each run.
 
 For Experiments 12–22, run the relevant command below. Each writes a full
@@ -267,7 +268,7 @@ mean validation MSE 0.84% above the full-run minimum averaged across seeds.
 </details>
 
 <details>
-<summary>26–30 · FEM surrogates for tapered beams</summary>
+<summary>26–31 · FEM surrogates for tapered beams</summary>
 
 | Folder | Question |
 | --- | --- |
@@ -276,6 +277,7 @@ mean validation MSE 0.84% above the full-run minimum averaged across seeds.
 | [`28_taper_loads`](experiments/28_taper_loads/README.md) | Does a load-by-taper interaction improve predictions for tip and distributed loads? |
 | [`29_taper_curvature`](experiments/29_taper_curvature/README.md) | Can separate quadratic taper curves for each load type outperform the network? |
 | [`30_taper_extrapolation`](experiments/30_taper_extrapolation/README.md) | How well do the models extrapolate beyond the range of training taper ratios? |
+| [`31_taper_stress`](experiments/31_taper_stress/README.md) | Does scaling by clamp stress help predict peak stress inside and below the training taper range? |
 
 </details>
 
