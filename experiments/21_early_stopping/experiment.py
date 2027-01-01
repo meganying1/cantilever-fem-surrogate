@@ -69,10 +69,7 @@ def train_seed(training, validation, seed, *, epochs=EPOCHS):
 
 
 def evaluate(training, validation, *, seeds=SEEDS):
-    train_tip, _ = loads.paired_indices(training)
-    valid_tip, _ = loads.paired_indices(validation)
-    if not train_tip.index.intersection(valid_tip.index).empty:
-        raise ValueError("Training and validation share beam designs.")
+    loads.validate_paired_splits(training, validation)
 
     records = []
     histories = {}

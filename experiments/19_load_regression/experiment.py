@@ -56,12 +56,18 @@ def model_predictions(data, fitted):
     return predict(data[columns], fitted)
 
 
-def evaluate(training, validation):
-    """Score both regression families with and without the load indicator."""
+def validate_paired_splits(training, validation):
+    """Verify paired loads in both splits and reject shared beam designs."""
     train_tip, _ = paired_indices(training)
     tip, uniform = paired_indices(validation)
     if not train_tip.index.intersection(tip.index).empty:
         raise ValueError("Training and validation share beam designs.")
+    return train_tip, tip, uniform
+
+
+def evaluate(training, validation):
+    """Score both regression families with and without the load indicator."""
+    _, tip, uniform = validate_paired_splits(training, validation)
 
     actual = validation[TARGET_COLUMNS]
     actual_gap = load_gap(actual, tip, uniform)

@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from beam_design import analytical, fem
+from beam_design import analytical
 from beam_design.loads import DistributedLoad
 from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
@@ -30,10 +30,8 @@ def designs() -> pd.DataFrame:
 
 def fem_tip(length: float, ratio: float, distributed: int, elements: int) -> float:
     beam = base.make_beam(length, ratio)
-    if not distributed:
-        return base.fem_tip(beam, elements)
-    load = DistributedLoad(base.LOAD.force_n / length)
-    return fem.tip_deflection(beam, base.MATERIAL, load, elements)
+    load = DistributedLoad(base.LOAD.force_n / length) if distributed else base.LOAD
+    return base.fem_tip(beam, elements, load=load)
 
 
 def check_mesh(grid: pd.DataFrame) -> None:

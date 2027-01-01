@@ -387,17 +387,10 @@ def plot_log_taper(
 def main() -> None:
     torch.set_num_threads(1)
     data = dataset()
-    worst = base.check_mesh()
-    for ratio in data.loc[data.taper == "unseen", "height_ratio"].unique():
-        beam = base.make_beam(0.79, ratio)
-        reference = analytical.tip_deflection(beam, base.MATERIAL, base.LOAD)
-        for elements in (base.ELEMENTS, 2 * base.ELEMENTS):
-            error = abs(base.fem_tip(beam, elements) / reference - 1)
-            if not error < 1e-5:
-                raise ValueError(
-                    f"Mesh check failed at {ratio=}, {elements=}, {error=}"
-                )
-            worst = max(worst, error)
+    worst = max(
+        base.check_mesh(),
+        base.check_mesh(data.loc[data.taper == "unseen", "height_ratio"].unique()),
+    )
     print(f"Maximum relative mesh check error: {worst:.3g}")
     scores, by_length, taper_predictions, taper_fit = evaluate(data)
     plot_log_taper(data.loc[data.split == "training"], taper_predictions, taper_fit)

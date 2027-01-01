@@ -83,17 +83,26 @@ def check_mesh(grid: pd.DataFrame) -> None:
         raise ValueError("Expected mesh refinement to reduce the maximum stress error")
 
 
-def piecewise(train: pd.DataFrame, test: pd.DataFrame) -> pd.Series:
-    """Fit a continuous log-quadratic with a flat clamp branch and zero join slope."""
+def _piecewise_basis(data: pd.DataFrame) -> np.ndarray:
+    return np.maximum(np.log(THRESHOLD / data.height_ratio), 0.0) ** 2
 
-    def basis(data):
-        return np.maximum(np.log(THRESHOLD / data.height_ratio), 0.0) ** 2
 
-    x = basis(train)
+def fit_piecewise(train: pd.DataFrame) -> float:
+    """Fit curvature for a continuous log-quadratic with a flat clamp branch."""
+    x = _piecewise_basis(train)
     if not (x > 0).any():
         raise ValueError("Fitting curvature requires a training ratio below 0.5")
-    coefficient = (x @ positive_log(train[["factor"]])["factor"]) / (x @ x)
-    return test.root_pa * np.exp(coefficient * basis(test))
+    return float((x @ positive_log(train[["factor"]])["factor"]) / (x @ x))
+
+
+def predict_piecewise(test: pd.DataFrame, coefficient: float) -> pd.Series:
+    """Predict peak stress in Pa from a fitted piecewise curvature coefficient."""
+    return test.root_pa * np.exp(coefficient * _piecewise_basis(test))
+
+
+def piecewise(train: pd.DataFrame, test: pd.DataFrame) -> pd.Series:
+    """Fit a continuous log-quadratic with a flat clamp branch and zero join slope."""
+    return predict_piecewise(test, fit_piecewise(train))
 
 
 def evaluate(data: pd.DataFrame, epochs: int = 200) -> pd.DataFrame:

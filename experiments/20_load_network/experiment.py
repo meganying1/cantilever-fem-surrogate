@@ -90,10 +90,7 @@ def score_run(training, validation, depth, seed, *, epochs, history=None):
 def evaluate(
     training, validation, *, depths=DEPTHS, seeds=SEEDS, epochs=200, history=None
 ):
-    train_tip, _ = loads.paired_indices(training)
-    valid_tip, _ = loads.paired_indices(validation)
-    if not train_tip.index.intersection(valid_tip.index).empty:
-        raise ValueError("Training and validation share beam designs.")
+    train_tip, _, _ = loads.validate_paired_splits(training, validation)
     separate_steps = epochs * ceil(len(train_tip) / BATCH_SIZE)
     shared_steps = (epochs // 2) * ceil(len(training) / BATCH_SIZE)
     if epochs < 2 or separate_steps != shared_steps:

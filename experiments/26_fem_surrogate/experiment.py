@@ -1,5 +1,6 @@
 """Can a surrogate trained on tapered FEM beams predict sag at new lengths?"""
 
+from collections.abc import Iterable
 from typing import cast
 
 import numpy as np
@@ -8,7 +9,7 @@ import torch
 
 from beam_design import analytical, fem
 from beam_design.geometry import Beam, Rectangle, TaperedBeam
-from beam_design.loads import TipLoad
+from beam_design.loads import Load, TipLoad
 from beam_design.material import Material
 from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
@@ -29,14 +30,18 @@ def make_beam(length: float, ratio: float) -> Beam | TaperedBeam:
     return TaperedBeam(length, ROOT, Rectangle(ROOT.width, ROOT.height * ratio))
 
 
-def fem_tip(beam: Beam | TaperedBeam, elements: int = ELEMENTS) -> float:
-    return fem.tip_deflection(beam, MATERIAL, LOAD, elements)
+def fem_tip(
+    beam: Beam | TaperedBeam, elements: int = ELEMENTS, load: Load = LOAD
+) -> float:
+    return fem.tip_deflection(beam, MATERIAL, load, elements)
 
 
-def check_mesh() -> float:
-    """Check the full taper range at the longest length against integration."""
+def check_mesh(ratios: Iterable[float] | None = None) -> float:
+    """Check the taper range at the longest length against integration."""
+    if ratios is None:
+        ratios = np.linspace(0.25, 1, 20)
     worst = 0.0
-    for ratio in np.linspace(0.25, 1, 20):
+    for ratio in ratios:
         beam = make_beam(0.79, float(ratio))
         reference = analytical.tip_deflection(beam, MATERIAL, LOAD)
         for elements in (ELEMENTS, 2 * ELEMENTS):

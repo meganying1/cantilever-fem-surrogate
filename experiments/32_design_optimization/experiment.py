@@ -163,6 +163,7 @@ def fit_and_predict(
         target_columns=["tip_factor"],
         interaction_terms=[("height_ratio", "height_ratio")],
     )
+    stress_coef = stress_exp.fit_piecewise(train)
     fit_c = perf_counter() - t0
 
     t0 = perf_counter()
@@ -170,7 +171,7 @@ def fit_and_predict(
         regression.predict(candidates[["height_ratio"]], tip_reg)["tip_factor"]
         * candidates.tip_ref
     )
-    stress_c = stress_exp.piecewise(train, candidates)
+    stress_c = stress_exp.predict_piecewise(candidates, stress_coef)
     screen_c = perf_counter() - t0
     predictions["Regression"] = pd.DataFrame(
         {"tip_m": tip_c, "peak_pa": stress_c}, index=candidates.index
