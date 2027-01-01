@@ -5,6 +5,7 @@ from itertools import pairwise
 
 import numpy as np
 import pandas as pd
+import torch
 
 from beam_design.dataset import (
     DEFAULT_PATH,
@@ -15,6 +16,7 @@ from beam_design.dataset import (
     split_path,
     valid_designs,
 )
+from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
 from beam_design.ml.evaluation import regression_metrics
 from beam_design.ml.sections import coverage
@@ -90,10 +92,6 @@ def evaluate(
     validation: pd.DataFrame,
     groups: dict[str, pd.DataFrame],
 ) -> pd.DataFrame:
-    import torch
-
-    from beam_design.ml import neural_network as nn
-
     records = []
 
     def record(
