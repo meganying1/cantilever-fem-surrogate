@@ -6,6 +6,7 @@ from itertools import pairwise
 import numpy as np
 import pandas as pd
 import torch
+from matplotlib.ticker import PercentFormatter
 
 from beam_design import analytical
 from beam_design.loads import DistributedLoad
@@ -13,6 +14,7 @@ from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
 from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
+from experiments.plotting import COLORS, plt, save, setup
 
 previous = import_module("experiments.27_taper_generalization.experiment")
 base = previous.base
@@ -161,8 +163,6 @@ def evaluate(
 
 def plot_models(ax, values: pd.DataFrame, *, markers: bool = True) -> None:
     """Show each regression and the network's run-to-run spread."""
-    from experiments.plotting import COLORS
-
     for key, label, color in (
         ("shared", "Shared slope", COLORS[1]),
         ("interaction", "Interaction", "#008fe0"),
@@ -213,10 +213,6 @@ def model_legend(fig, overview, detail) -> None:
 
 
 def plot_ratios(ratios: pd.DataFrame) -> None:
-    from matplotlib.ticker import PercentFormatter
-
-    from experiments.plotting import plt, save, setup
-
     setup()
     fig, (curve, error) = plt.subplots(
         2, 1, figsize=(10, 6.6), sharex=True, layout="constrained"
@@ -264,8 +260,6 @@ def plot_ratios(ratios: pd.DataFrame) -> None:
 
 
 def plot_deflection_errors(errors: pd.DataFrame) -> None:
-    from experiments.plotting import plt, save, setup
-
     setup()
     fig, axes = plt.subplots(
         2, 2, figsize=(10.5, 6.6), sharex=True, sharey="row", layout="constrained"

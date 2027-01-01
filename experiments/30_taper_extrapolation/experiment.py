@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import torch
 
+from experiments.plotting import COLORS, plt, save, setup
+
 previous = import_module("experiments.29_taper_curvature.experiment")
 loads = previous.loads
 TRAIN_MIN = 0.4
@@ -51,8 +53,6 @@ def format_panel(ax) -> None:
 
 def plot_errors(errors: pd.DataFrame) -> None:
     """Show each comparison at full scale and isolate its smaller errors."""
-    from experiments.plotting import COLORS, plt, save, setup
-
     setup()
     count = errors.index.get_level_values("height_ratio").nunique()
     fig, axes = plt.subplots(

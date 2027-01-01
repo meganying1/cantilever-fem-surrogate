@@ -7,6 +7,7 @@ import torch
 
 from beam_design.ml import regression
 from beam_design.ml.evaluation import validate_predictions
+from experiments.plotting import COLORS, plt, save, setup
 
 loads = import_module("experiments.28_taper_loads.experiment")
 TARGET = loads.TARGET
@@ -72,8 +73,6 @@ def evaluate(
 
 def plot_errors(errors: pd.DataFrame) -> None:
     """Compare curvature assumptions, then magnify the remaining signed error."""
-    from experiments.plotting import COLORS, plt, save, setup
-
     setup()
     fig, axes = plt.subplots(
         2, 2, figsize=(10.5, 6.6), sharex=True, sharey="row", layout="constrained"

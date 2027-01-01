@@ -7,12 +7,15 @@ from typing import cast
 import numpy as np
 import pandas as pd
 import torch
+from matplotlib.lines import Line2D
+from matplotlib.ticker import FuncFormatter
 
 from beam_design import analytical
 from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
 from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
+from experiments.plotting import COLORS, plt, save, setup
 
 base = import_module("experiments.26_fem_surrogate.experiment")
 TARGET = base.TARGET
@@ -164,10 +167,6 @@ def evaluate(
 
 
 def plot_errors(by_length: pd.DataFrame, limit: float) -> None:
-    from matplotlib.ticker import FuncFormatter
-
-    from experiments.plotting import COLORS, plt, save, setup
-
     setup()
     fig, axes = plt.subplots(
         1, 2, figsize=(10.5, 4.6), sharex=True, layout="constrained"
@@ -254,10 +253,6 @@ def theoretical_g(ratio: float, length: float) -> float:
 def plot_log_taper(
     train: pd.DataFrame, predictions: pd.DataFrame, fitted: regression.FittedRegression
 ) -> None:
-    from matplotlib.lines import Line2D
-
-    from experiments.plotting import COLORS, plt, save, setup
-
     grid = np.geomspace(train.height_ratio.min(), train.height_ratio.max(), 301)
     length = float(train.length_m.min())
     theory = np.array([theoretical_g(float(r), length) for r in grid])

@@ -9,6 +9,7 @@ import torch
 from beam_design import fem
 from beam_design.ml import neural_network as nn
 from beam_design.ml.preprocessing import positive_log
+from experiments.plotting import COLORS, plt, save, setup
 
 base = import_module("experiments.26_fem_surrogate.experiment")
 TRAIN_MIN = 0.25
@@ -159,8 +160,6 @@ def summarize(errors: pd.DataFrame) -> pd.DataFrame:
 
 def plot_errors(errors: pd.DataFrame) -> None:
     """Show the direction of peak stress errors at each held-out taper ratio."""
-    from experiments.plotting import COLORS, plt, save, setup
-
     setup()
     signed = errors.groupby(level="height_ratio").mean() / 1e6
     fig = plt.figure(figsize=(10.5, 7.4), layout="constrained")

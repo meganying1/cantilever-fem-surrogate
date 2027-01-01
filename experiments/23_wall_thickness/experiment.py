@@ -16,6 +16,8 @@ from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
 from beam_design.ml.evaluation import regression_metrics
 
+from .plot import plot_errors, plot_sweep  # ty: ignore[import-not-found]
+
 BASE = ["length_m", "width_m", "height_m", "force_n", "youngs_modulus_pa"]
 THICKNESS = "wall_thickness_m"
 FEATURES = {
@@ -135,8 +137,6 @@ def main() -> None:
     comparison = averages.loc[["A", "D"], ["MSE (mm²)", "MSE (MPa²)"]].copy()
     comparison.loc["Minimum without thickness"] = irreducible_mse(validation).to_numpy()
     print(comparison.to_string())
-    from .plot import plot_errors, plot_sweep  # ty: ignore[import-not-found]
-
     plot_errors(results)
     plot_sweep(curves)
 

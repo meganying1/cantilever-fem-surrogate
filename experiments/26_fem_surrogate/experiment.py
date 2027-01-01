@@ -16,6 +16,8 @@ from beam_design.ml import regression
 from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
 
+from .plot import plot_diagnostics  # ty: ignore[import-not-found]
+
 ROOT = Rectangle(0.020, 0.020)
 MATERIAL = Material(70e9)
 LOAD = TipLoad(10.0)
@@ -136,8 +138,6 @@ def evaluate(
 
 
 def main() -> None:
-    from .plot import plot_diagnostics  # ty: ignore[import-not-found]
-
     torch.set_num_threads(1)
     print(f"Maximum relative mesh check error: {check_mesh():.3g}")
     data = dataset()

@@ -11,6 +11,7 @@ from beam_design import fem
 from beam_design.ml import neural_network as nn
 from beam_design.ml import regression
 from beam_design.ml.preprocessing import positive_log
+from experiments.plotting import COLORS, plt, save, setup
 
 base = import_module("experiments.26_fem_surrogate.experiment")
 stress_exp = import_module("experiments.31_taper_stress.experiment")
@@ -311,8 +312,6 @@ def summarize(selections: pd.DataFrame) -> pd.DataFrame:
 
 def plot_results(selections: pd.DataFrame) -> None:
     """Show constraint violations and mass impact across regimes for each surrogate."""
-    from experiments.plotting import COLORS, plt, save, setup
-
     setup()
     per_run = (
         selections.groupby(["regime", "family", "model"], sort=False)

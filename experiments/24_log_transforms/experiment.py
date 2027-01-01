@@ -13,6 +13,8 @@ from beam_design.ml import neural_network as nn
 from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
 
+from .plot import plot_sweep  # ty: ignore[import-not-found]
+
 SEEDS = (0, 1, 2)
 SCALES = pd.Series([1e3, 1e-6], index=TARGET_COLUMNS)
 
@@ -98,8 +100,6 @@ def main() -> None:
     results = pd.DataFrame(scores)
     print(results.to_string(index=False))
     print(results.drop(columns="Seed").groupby("Model").mean().to_string())
-
-    from .plot import plot_sweep  # ty: ignore[import-not-found]
 
     responses = pd.concat(curves, axis=1)
     analytical = sweep[TARGET_COLUMNS] * SCALES
