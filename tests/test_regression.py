@@ -159,8 +159,8 @@ class RegressionTests(unittest.TestCase):
 
     def test_malformed_interaction_terms(self):
         features = pd.DataFrame({"a": [1], "b": [2]})
-        for terms in ("ab", ["ab"], [("a",)], [("a", "b", "a")], [("a", 1)], [None]):
-            with self.subTest(terms=terms), self.assertRaisesRegex(ValueError, "pair"):
+        for terms in ("ab", ["ab"], [("a",)], [()], [("a", 1)], [None]):
+            with self.subTest(terms=terms), self.assertRaisesRegex(ValueError, "tuple"):
                 add_interactions(features, terms)  # ty: ignore[invalid-argument-type]
 
     def test_integer_products_use_float_before_multiplication(self):
@@ -183,3 +183,16 @@ class RegressionTests(unittest.TestCase):
     def test_rejects_nonfinite_interaction_product(self):
         with self.assertRaisesRegex(ValueError, "Nonfinite interaction values: x_x"):
             add_interactions(pd.DataFrame({"x": [1e200]}), [("x", "x")])
+
+    def test_interaction_order_and_repeated_factors(self):
+        features = pd.DataFrame({"a": [2], "b": [3]})
+        terms = [("a", "b"), ("b", "a", "a"), ("a", "b", "b"), ("a", "a", "b", "b")]
+        expanded = add_interactions(features, terms)
+        self.assertEqual(
+            expanded.iloc[0].to_dict(),
+            {"a": 2, "b": 3, "a_b": 6, "b_a_a": 12, "a_b_b": 18, "a_a_b_b": 36},
+        )
+        with self.assertRaisesRegex(ValueError, "Duplicate interaction"):
+            add_interactions(features, [("a", "a", "b"), ("b", "a", "a")])
+        with self.assertRaisesRegex(ValueError, "Unknown interaction features"):
+            add_interactions(features, [("a", "b", "missing")])

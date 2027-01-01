@@ -10,7 +10,8 @@ import pandas as pd
 from ..dataset import features_and_targets
 from .preprocessing import positive_log
 
-type InteractionTerms = Sequence[tuple[str, str]]
+type InteractionTerm = tuple[str, ...]
+type InteractionTerms = Sequence[InteractionTerm]
 
 
 @dataclass
@@ -20,7 +21,7 @@ class FittedRegression:
     weights: pd.DataFrame
     categorical_columns: tuple[str, ...]
     log_linear: bool
-    interaction_terms: tuple[tuple[str, str], ...] = ()
+    interaction_terms: tuple[InteractionTerm, ...] = ()
 
 
 def _numeric_frame(frame: pd.DataFrame) -> pd.DataFrame:
@@ -31,14 +32,16 @@ def _numeric_frame(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(values, index=frame.index, columns=frame.columns)
 
 
-def _interaction_name(term: tuple[str, str]) -> str:
-    """Validate a pair of feature names and derive its interaction column name."""
+def _interaction_name(term: InteractionTerm) -> str:
+    """Validate an interaction and derive its column name in the supplied order."""
     if (
         not isinstance(term, tuple)
-        or len(term) != 2
+        or len(term) < 2
         or not all(isinstance(name, str) for name in term)
     ):
-        raise ValueError(f"Expected a pair of feature names, got {term!r}.")
+        raise ValueError(
+            f"Expected a tuple of at least two feature names, got {term!r}."
+        )
     return "_".join(term)
 
 
@@ -48,30 +51,32 @@ def _interaction_products(
 ) -> dict[str, pd.Series]:
     """Compute products of original features, treating (a, b) and (b, a) as duplicates.
 
-    Allow repeated features within a pair to represent squared terms.
+    Repeated names represent powers, so (a, a, b) and (a, b, b) are distinct.
     """
     if terms is None:
         return {}
     if not isinstance(terms, Sequence) or isinstance(terms, (str, bytes)):
-        raise ValueError("Expected a sequence of interaction pairs.")
+        raise ValueError("Expected a sequence of interaction tuples.")
 
     products: dict[str, pd.Series] = {}
-    seen: set[frozenset[str]] = set()
+    seen: set[InteractionTerm] = set()
     for term in terms:
         name = _interaction_name(term)
-        pair = frozenset(term)
-        missing = pair.difference(matrix.columns)
+        missing = set(term).difference(matrix.columns)
         if missing:
             raise ValueError(f"Unknown interaction features: {sorted(missing)}")
-        if pair in seen:
+        # Ignore factor order for duplicates, but keep repeated factors.
+        key = tuple(sorted(term))
+        if key in seen:
             raise ValueError(f"Duplicate interaction: {term}")
         if name in matrix.columns or name in products:
             raise ValueError(f"Interaction column already exists: {name}")
-        seen.add(pair)
+        seen.add(key)
 
         # Convert before multiplying so integer products cannot wrap around.
-        left, right = term
-        product = matrix[left].astype(float) * matrix[right].astype(float)
+        product = matrix[term[0]].astype(float)
+        for column in term[1:]:
+            product = product * matrix[column].astype(float)
         if not np.isfinite(product).all():
             raise ValueError(f"Nonfinite interaction values: {name}")
         products[name] = product
@@ -82,7 +87,7 @@ def add_interactions(
     matrix: pd.DataFrame,
     interaction_terms: InteractionTerms | None = None,
 ) -> pd.DataFrame:
-    """Append one product per unordered pair without modifying the input."""
+    """Append one product per interaction without modifying the input."""
     products = _interaction_products(matrix, interaction_terms)
     return matrix.assign(**products) if products else matrix
 
@@ -118,10 +123,13 @@ def fit(
 ) -> FittedRegression:
     """Fit one least-squares model per target.
 
-    Pass pairs of feature names in interaction_terms. Log-linear regression
-    logs continuous features before forming interactions and fits logged
-    targets. Raw regression forms interactions before standardizing features
-    for numerical stability. Neither mode logs categorical indicators.
+    Interaction terms contain two or more feature names. Repeated names
+    represent powers. For example, ("x", "x", "t") produces x²t in raw
+    regression and (ln x)²t in log-linear regression when t is an indicator.
+
+    Log-linear regression logs targets and continuous features before
+    forming interactions. Raw regression forms interactions before
+    standardization. Categorical indicators are never logged.
     """
     if feature_columns is None and "is_distributed" in training:
         raise ValueError(
