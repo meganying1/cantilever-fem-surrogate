@@ -5,11 +5,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..analytical import bending_stress, tip_deflection
 from ..geometry import Beam, Rectangle
 from ..loads import DistributedLoad
 from ..material import Material
-from .common import DERIVED_COLUMNS, RANGES
+from .common import DERIVED_COLUMNS, RANGES, calculate_derived_values
 
 LOADS_PATH = Path("data") / "uniform_rectangles_all_loads.csv"
 
@@ -45,16 +44,13 @@ def add_distributed_loads(data: pd.DataFrame) -> pd.DataFrame:
     tip_deflections = []
 
     for length, width, height, force, modulus in inputs:
-        section = Rectangle(width=width, height=height)
-        beam = Beam(length=length, cross_section=section)
+        beam = Beam(length=length, cross_section=Rectangle(width=width, height=height))
         # Keep F in the dataset and use w = F/L in N/m for the uniform load.
-        load = DistributedLoad(force / length)
-        peak_stress = bending_stress(beam, load, 0.0)
-
-        peak_stresses.append(abs(peak_stress))
-        tip_deflections.append(
-            tip_deflection(beam, Material(youngs_modulus=modulus), load)
+        derived = calculate_derived_values(
+            beam, DistributedLoad(force / length), Material(youngs_modulus=modulus)
         )
+        peak_stresses.append(derived.peak_stress_pa)
+        tip_deflections.append(derived.tip_deflection_m)
 
     data_distributed["peak_stress_pa"] = peak_stresses
     data_distributed["tip_deflection_m"] = tip_deflections
