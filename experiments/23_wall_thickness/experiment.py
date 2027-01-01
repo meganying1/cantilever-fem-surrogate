@@ -56,6 +56,30 @@ def irreducible_mse(validation: pd.DataFrame) -> pd.Series:
     return ((actual - means) * SCALES).pow(2).mean()
 
 
+def fit_network(
+    training: pd.DataFrame,
+    validation: pd.DataFrame,
+    seed: int,
+    *,
+    feature_columns: list[str] = FEATURE_COLUMNS,
+    epochs: int = 200,
+) -> nn.FittedNeuralNetwork:
+    """Match initialization, batch order and training settings across experiments 23-25."""
+    torch.manual_seed(seed)
+    model = nn.NeuralNetwork(len(feature_columns), len(TARGET_COLUMNS), (32, 32, 32))
+    # Match batch order even when the input layers consume different RNG draws.
+    torch.manual_seed(seed + 1000)
+    return nn.fit(
+        model,
+        training,
+        validation,
+        epochs=epochs,
+        batch_size=128,
+        learning_rate=0.001,
+        feature_columns=feature_columns,
+    )
+
+
 def evaluate(
     training: pd.DataFrame,
     validation: pd.DataFrame,
@@ -82,18 +106,8 @@ def evaluate(
         curves[linear] = regression.predict(sweep[columns], fitted) * SCALES
         runs = []
         for seed in seeds:
-            torch.manual_seed(seed)
-            model = nn.NeuralNetwork(len(columns), len(TARGET_COLUMNS), (32, 32, 32))
-            # Match batch order even when the input layers consume different RNG draws.
-            torch.manual_seed(seed + 1000)
-            trained = nn.fit(
-                model,
-                training,
-                validation,
-                epochs=epochs,
-                batch_size=128,
-                learning_rate=0.001,
-                feature_columns=columns,
+            trained = fit_network(
+                training, validation, seed, feature_columns=columns, epochs=epochs
             )
             record(network, seed, nn.predict(validation[columns], trained))
             prediction = nn.predict(sweep[columns], trained) * SCALES

@@ -13,6 +13,8 @@ from beam_design.ml import neural_network as nn
 from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
 
+_exp23 = import_module("experiments.23_wall_thickness.experiment")
+fit_network = _exp23.fit_network
 plot_sweep = import_module("experiments.24_log_transforms.plot").plot_sweep
 
 SEEDS = (0, 1, 2)
@@ -32,24 +34,6 @@ def transform(data: pd.DataFrame, log_columns: list[str]) -> pd.DataFrame:
     if log_columns:
         transformed[log_columns] = positive_log(transformed[log_columns])
     return transformed
-
-
-def fit_network(
-    training: pd.DataFrame, validation: pd.DataFrame, seed: int, *, epochs: int = 200
-) -> nn.FittedNeuralNetwork:
-    """Match initialization, batch order and training settings from Experiment 23."""
-    torch.manual_seed(seed)
-    model = nn.NeuralNetwork(len(FEATURE_COLUMNS), len(TARGET_COLUMNS), (32, 32, 32))
-    torch.manual_seed(seed + 1000)
-    return nn.fit(
-        model,
-        training,
-        validation,
-        epochs=epochs,
-        batch_size=128,
-        learning_rate=0.001,
-        feature_columns=FEATURE_COLUMNS,
-    )
 
 
 def predict_si(
@@ -81,9 +65,7 @@ def main() -> None:
     training, validation, _ = stratified_splits(sample_hollow_rectangles())
     actual = validation[TARGET_COLUMNS]
     # Use the same beam and thickness range as the Experiment 23 diagnostic.
-    sweep = import_module("experiments.23_wall_thickness.experiment").validation_sweep(
-        validation
-    )
+    sweep = _exp23.validation_sweep(validation)
     curves = {}
     scores = []
     for model, columns in LOG_COLUMNS.items():

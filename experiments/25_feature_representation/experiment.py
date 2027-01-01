@@ -1,5 +1,6 @@
 """Does logging inputs and targets change which section features work best?"""
 
+from importlib import import_module
 from typing import cast
 
 import numpy as np
@@ -11,6 +12,8 @@ from beam_design.dataset.sections import sample_hollow_rectangles, stratified_sp
 from beam_design.ml import neural_network as nn
 from beam_design.ml.evaluation import validate_predictions
 from beam_design.ml.preprocessing import positive_log
+
+fit_network = import_module("experiments.23_wall_thickness.experiment").fit_network
 
 BASE = ["length_m", "width_m", "height_m", "force_n", "youngs_modulus_pa"]
 DIMENSIONS = [*BASE, "wall_thickness_m"]
@@ -41,18 +44,8 @@ def evaluate(
         if logged:
             train, valid = positive_log(train), positive_log(valid)
         for seed in seeds:
-            torch.manual_seed(seed)
-            model = nn.NeuralNetwork(len(features), len(TARGET_COLUMNS), (32, 32, 32))
-            # Match batch order despite different input layer sizes.
-            torch.manual_seed(seed + 1000)
-            fitted = nn.fit(
-                model,
-                train,
-                valid,
-                epochs=epochs,
-                batch_size=128,
-                learning_rate=0.001,
-                feature_columns=features,
+            fitted = fit_network(
+                train, valid, seed, feature_columns=features, epochs=epochs
             )
             predicted = nn.predict(valid[features], fitted)
             if logged:
